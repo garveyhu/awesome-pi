@@ -8,6 +8,8 @@ SPEC = importlib.util.spec_from_file_location("pictl", ROOT / "scripts/pictl.py"
 pictl = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader
 SPEC.loader.exec_module(pictl)
+if not pictl.REGISTRY.is_file():
+    pictl.REGISTRY = ROOT / "registry.example.yaml"
 
 
 class RegistryTests(unittest.TestCase):
@@ -23,13 +25,30 @@ class RegistryTests(unittest.TestCase):
             prefix = "extensions/" if item["kind"] == "extension" else "packages/"
             self.assertTrue(path.startswith(prefix), path)
 
-    def test_parked_package_is_not_mounted(self):
-        self.assertEqual({"image-gen"}, pictl.target_names("package", self.registry))
-        self.assertEqual({"anti-provider"}, pictl.target_names("extension", self.registry))
-        self.assertNotIn("codex-image-gen", pictl.target_names("package", self.registry))
+    def test_personal_selection_is_a_subset_of_shared_catalog(self):
+        items = self.registry["items"]
+        self.assertTrue(pictl.target_names("package", self.registry) <= set(items))
+        self.assertTrue(pictl.target_names("extension", self.registry) <= set(items))
+        self.assertIn("codex-image-gen", items)
+
+    def test_public_example_is_valid_and_selects_nothing(self):
+        original = pictl.REGISTRY
+        try:
+            pictl.REGISTRY = ROOT / "registry.example.yaml"
+            public = pictl.load_registry()
+        finally:
+            pictl.REGISTRY = original
+        self.assertEqual([], pictl.validate_sources(public))
+        self.assertEqual(set(), pictl.target_names("extension", public))
+        self.assertEqual(set(), pictl.target_names("package", public))
+        self.assertEqual([], pictl.community_sources(public))
+
+    def test_personal_registry_is_gitignored(self):
+        ignore = (ROOT / ".gitignore").read_text()
+        self.assertIn("registry.yaml", ignore.splitlines())
 
     def test_community_packages_are_exact_and_reproducible(self):
-        sources = pictl.community_sources(self.registry)
+        sources = [str(item["source"]) for item in self.registry["community_packages"].values()]
         self.assertEqual(8, len(sources))
         for source in sources:
             spec = pictl.npm_spec(source)

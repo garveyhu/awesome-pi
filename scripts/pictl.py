@@ -2,13 +2,14 @@
 """awesome-pi registry manager.
 
 Commands:
+  pictl.py init    Create the ignored personal registry.yaml from registry.example.yaml.
   pictl.py stats   Show ecosystem inventory and runtime health (default).
-  pictl.py sync    Rebuild managed extension/package mounts and settings entries.
-  pictl.py doctor  Validate registry, source trees, mounts, manifests and drift.
-  pictl.py bootstrap  Sync everything and install missing exact-version community packages.
-  pictl.py new <extension|package> <category> <name>  Scaffold a module and print its registry line.
+  pictl.py sync    Rebuild mounts/settings from catalog.yaml + personal registry.yaml.
+  pictl.py doctor  Validate the catalog, personal registry, mounts, manifests and drift.
+  pictl.py bootstrap  Sync and install missing exact-version community packages selected by the user.
+  pictl.py new <extension|package> <category> <name>  Scaffold a module and print its catalog line.
 
-Only registry.yaml and source modules are hand-maintained. Runtime mounts are generated.
+The shared catalog and source modules are committed; each user's registry is local and ignored. Runtime mounts are generated.
 """
 from __future__ import annotations
 
@@ -22,10 +23,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CATALOG = ROOT / "catalog.yaml"
 REGISTRY = ROOT / "registry.yaml"
-ACTIVE_TIERS = {"core", "extra"}
+REGISTRY_EXAMPLE = ROOT / "registry.example.yaml"
 KINDS = {"extension", "package"}
-TIERS = ACTIVE_TIERS | {"project", "parked"}
 
 C = {"green": "\033[32m", "red": "\033[31m", "yellow": "\033[33m", "dim": "\033[2m", "reset": "\033[0m"}
 def color(text: str, name: str) -> str: return f"{C[name]}{text}{C['reset']}"
@@ -54,28 +55,54 @@ def _inline_fields(body: str) -> dict[str, object]:
     return fields
 
 
+def _schema_version(text: str) -> int:
+    match = re.search(r"^schema_version:\s*(\d+)", text, re.M)
+    return int(match.group(1)) if match else 0
+
+
+def _named_inline_section(text: str, section: str) -> dict[str, dict[str, object]]:
+    values: dict[str, dict[str, object]] = {}
+    for line in _section_lines(text, section):
+        match = re.match(r"^\s{2}([a-z0-9][a-z0-9-]*):\s*\{(.+)\}\s*(?:#.*)?$", line)
+        if match: values[match.group(1)] = _inline_fields(match.group(2))
+    return values
+
+
+def _name_list(raw: str) -> list[str]:
+    return [name.strip() for name in raw[1:-1].split(",") if name.strip()]
+
+
 def load_registry() -> dict[str, object]:
-    text = REGISTRY.read_text(encoding="utf-8")
-    schema_match = re.search(r"^schema_version:\s*(\d+)", text, re.M)
+    if not REGISTRY.is_file():
+        raise FileNotFoundError(f"personal registry missing: {REGISTRY}; run: python3 scripts/pictl.py init")
+    catalog_text = CATALOG.read_text(encoding="utf-8")
+    registry_text = REGISTRY.read_text(encoding="utf-8")
     runtime: dict[str, str] = {}
-    for line in _section_lines(text, "runtime"):
+    for line in _section_lines(registry_text, "runtime"):
         match = re.match(r'^\s{2}([a-z_]+):\s*"([^"]+)"', line)
         if match: runtime[match.group(1)] = os.path.expanduser(match.group(2))
-    sync: dict[str, object] = {"extensions": True, "packages": True, "community_packages": True}
-    for line in _section_lines(text, "sync"):
-        match = re.match(r"^\s{2}(extensions|packages|community_packages):\s*(true|false|\[[^\]]*\])", line)
-        if not match: continue
-        key, raw = match.groups()
-        sync[key] = True if raw == "true" else False if raw == "false" else [x.strip() for x in raw[1:-1].split(",") if x.strip()]
-    community: dict[str, dict[str, object]] = {}
-    for line in _section_lines(text, "community_packages"):
-        match = re.match(r"^\s{2}([a-z0-9][a-z0-9-]*):\s*\{(.+)\}\s*(?:#.*)?$", line)
-        if match: community[match.group(1)] = _inline_fields(match.group(2))
-    items: dict[str, dict[str, object]] = {}
-    for line in _section_lines(text, "items"):
-        match = re.match(r"^\s{2}([a-z0-9][a-z0-9-]*):\s*\{(.+)\}\s*(?:#.*)?$", line)
-        if match: items[match.group(1)] = _inline_fields(match.group(2))
-    return {"schema_version": int(schema_match.group(1)) if schema_match else 0, "runtime": runtime, "sync": sync, "community_packages": community, "items": items}
+    enabled: dict[str, list[str]] = {"extensions": [], "packages": [], "community_packages": []}
+    for line in _section_lines(registry_text, "enabled"):
+        match = re.match(r"^\s{2}(extensions|packages|community_packages):\s*(\[[^]]*\])", line)
+        if match: enabled[match.group(1)] = _name_list(match.group(2))
+    return {
+        "schema_version": _schema_version(registry_text),
+        "catalog_schema_version": _schema_version(catalog_text),
+        "runtime": runtime,
+        "enabled": enabled,
+        "community_packages": _named_inline_section(catalog_text, "community_packages"),
+        "items": _named_inline_section(catalog_text, "items"),
+    }
+
+
+def init_registry() -> int:
+    if REGISTRY.exists():
+        print(color(f"· personal registry already exists; untouched: {REGISTRY}", "dim"))
+        return 0
+    shutil.copy2(REGISTRY_EXAMPLE, REGISTRY)
+    print(color(f"✓ created personal registry: {REGISTRY}", "green"))
+    print("  Edit enabled lists, then run: python3 scripts/pictl.py sync")
+    return 0
 
 
 def source_path(item: dict[str, object]) -> Path:
@@ -98,27 +125,18 @@ def module_metadata(path: Path) -> dict[str, str]:
     return out
 
 
-def target_names(kind: str, registry: dict[str, object]) -> set[str] | None:
-    items = registry["items"]
-    assert isinstance(items, dict)
-    sync = registry["sync"]
-    assert isinstance(sync, dict)
-    setting = sync["extensions" if kind == "extension" else "packages"]
-    candidates = {name for name, item in items.items() if item.get("kind") == kind and item.get("tier") in ACTIVE_TIERS}
-    if setting is False: return None
-    if setting is True: return candidates
-    assert isinstance(setting, list)
-    return {name for name in setting if name in candidates}
+def target_names(kind: str, registry: dict[str, object]) -> set[str]:
+    enabled = registry["enabled"]
+    assert isinstance(enabled, dict)
+    key = "extensions" if kind == "extension" else "packages"
+    return set(enabled.get(key, []))
 
 
-def community_sources(registry: dict[str, object]) -> list[str] | None:
+def community_sources(registry: dict[str, object]) -> list[str]:
     community = registry["community_packages"]
-    sync = registry["sync"]
-    assert isinstance(community, dict) and isinstance(sync, dict)
-    setting = sync["community_packages"]
-    if setting is False: return None
-    enabled = {name for name, item in community.items() if item.get("enabled") is True}
-    names = enabled if setting is True else enabled & set(setting)
+    enabled = registry["enabled"]
+    assert isinstance(community, dict) and isinstance(enabled, dict)
+    names = set(enabled.get("community_packages", []))
     return [str(community[name]["source"]) for name in sorted(names)]
 
 
@@ -139,25 +157,27 @@ def validate_sources(registry: dict[str, object]) -> list[str]:
     items = registry["items"]
     community = registry["community_packages"]
     assert isinstance(runtime, dict) and isinstance(items, dict) and isinstance(community, dict)
+    enabled = registry["enabled"]
+    assert isinstance(enabled, dict)
     required_runtime = {"extension_mount", "package_mount", "settings", "state"}
     for key in sorted(required_runtime - set(runtime)): problems.append(f"runtime missing: {key}")
-    if registry["schema_version"] != 1: problems.append("unsupported schema_version (expected 1)")
+    if registry["schema_version"] != 1: problems.append("personal registry: unsupported schema_version (expected 1)")
+    if registry["catalog_schema_version"] != 1: problems.append("catalog: unsupported schema_version (expected 1)")
+    for key in ("extensions", "packages", "community_packages"):
+        if key not in enabled: problems.append(f"personal registry enabled missing: {key}")
     for name, item in community.items():
         source = item.get("source")
         spec = npm_spec(str(source)) if source else None
         if not spec or not spec[1]: problems.append(f"community {name}: source must be an exact-version npm spec")
-        if item.get("enabled") not in (True, False): problems.append(f"community {name}: enabled must be true/false")
         if not item.get("category"): problems.append(f"community {name}: category missing")
         if not item.get("description"): problems.append(f"community {name}: description missing")
-    community_setting = registry["sync"]["community_packages"]
-    if isinstance(community_setting, list):
-        for name in sorted(set(community_setting) - set(community)): problems.append(f"sync.community_packages references unknown item: {name}")
+    for name in sorted(set(enabled.get("community_packages", [])) - set(community)):
+        problems.append(f"personal registry references unknown community package: {name}")
     seen_paths: set[Path] = set()
     package_names: set[str] = set()
     for name, item in items.items():
-        kind, tier = item.get("kind"), item.get("tier")
+        kind = item.get("kind")
         if kind not in KINDS: problems.append(f"{name}: invalid kind {kind}")
-        if tier not in TIERS: problems.append(f"{name}: invalid tier {tier}")
         if not item.get("category"): problems.append(f"{name}: category missing")
         try: path = source_path(item)
         except ValueError as error:
@@ -188,13 +208,16 @@ def validate_sources(registry: dict[str, object]) -> list[str]:
             if "pi" not in manifest: problems.append(f"{name}: package.json missing pi manifest")
             if not (path / "README.md").is_file(): problems.append(f"{name}: package README.md missing")
             declared = item.get("package_name")
-            if declared and declared != package_name: problems.append(f"{name}: registry package_name != package.json name")
+            if declared and declared != package_name: problems.append(f"{name}: catalog package_name != package.json name")
     for kind in KINDS:
-        setting = registry["sync"]["extensions" if kind == "extension" else "packages"]
-        if isinstance(setting, list):
-            unknown = set(setting) - set(items)
-            for name in sorted(unknown): problems.append(f"sync.{kind}s references unknown item: {name}")
-    active = (target_names("extension", registry) or set()) | (target_names("package", registry) or set())
+        key = "extensions" if kind == "extension" else "packages"
+        selected = set(enabled.get(key, []))
+        for name in sorted(selected - set(items)):
+            problems.append(f"personal registry references unknown {kind}: {name}")
+        for name in sorted(selected & set(items)):
+            if items[name].get("kind") != kind:
+                problems.append(f"personal registry {key} contains {items[name].get('kind')}: {name}")
+    active = target_names("extension", registry) | target_names("package", registry)
     claims: dict[str, str] = {}
     for name in sorted(active):
         for claim in (module_metadata(source_path(items[name])).get("provides", "")).split(","):
@@ -243,8 +266,8 @@ def write_gitignore(items: dict[str, dict[str, object]]) -> None:
     lines = [
         "# Generated by scripts/pictl.py — do not hand edit.",
         ".DS_Store", "**/.DS_Store", "**/__pycache__/", "*.pyc", "node_modules/", "*.tgz", ".env", "**/.env",
-        "extensions/**/config.json", "packages/**/config.json", "",
-        "# Private/local modules (registry publish:false)", *private, "",
+        "registry.yaml", "extensions/**/config.json", "packages/**/config.json", "",
+        "# Private/local modules (catalog publish:false)", *private, "",
     ]
     (ROOT / ".gitignore").write_text("\n".join(lines), encoding="utf-8")
 
@@ -253,7 +276,7 @@ def sync() -> int:
     registry = load_registry()
     problems = validate_sources(registry)
     if problems:
-        print(color("sync aborted: registry/source validation failed", "red"))
+        print(color("sync aborted: catalog/personal-registry validation failed", "red"))
         for problem in problems: print(f"  - {problem}")
         return 1
     runtime = registry["runtime"]; items = registry["items"]
@@ -264,30 +287,25 @@ def sync() -> int:
     assert isinstance(previous, dict)
     desired_ext = target_names("extension", registry)
     desired_pkg = target_names("package", registry)
-    next_ext_paths: list[str] = list(previous.get("extensions", [])) if desired_ext is None else []
-    next_pkg_paths: list[str] = list(previous.get("packages", [])) if desired_pkg is None else []
-    desired_community = community_sources(registry)
-    next_community: list[str] = list(previous.get("community_packages", [])) if desired_community is None else desired_community
+    next_ext_paths: list[str] = []
+    next_pkg_paths: list[str] = []
+    next_community = community_sources(registry)
 
-    if desired_ext is not None:
-        extension_mount.mkdir(parents=True, exist_ok=True)
-        _prune_managed(list(previous.get("extensions", [])), desired_ext, extension_mount)
-        for name in sorted(desired_ext):
-            destination = extension_mount / name
-            _replace_link(destination, source_path(items[name]))
-            next_ext_paths.append(str(destination))
-        print(color(f"✓ extensions: {len(desired_ext)} mounted", "green"))
-    else: print(color("· extensions: disabled; untouched", "dim"))
+    extension_mount.mkdir(parents=True, exist_ok=True)
+    _prune_managed(list(previous.get("extensions", [])), desired_ext, extension_mount)
+    for name in sorted(desired_ext):
+        destination = extension_mount / name
+        _replace_link(destination, source_path(items[name]))
+        next_ext_paths.append(str(destination))
+    print(color(f"✓ extensions: {len(desired_ext)} mounted", "green"))
 
-    if desired_pkg is not None:
-        package_mount.mkdir(parents=True, exist_ok=True)
-        _prune_managed(list(previous.get("packages", [])), desired_pkg, package_mount)
-        for name in sorted(desired_pkg):
-            destination = package_mount / name
-            _replace_link(destination, source_path(items[name]))
-            next_pkg_paths.append(str(destination))
-        print(color(f"✓ packages: {len(desired_pkg)} mounted", "green"))
-    else: print(color("· packages: disabled; untouched", "dim"))
+    package_mount.mkdir(parents=True, exist_ok=True)
+    _prune_managed(list(previous.get("packages", [])), desired_pkg, package_mount)
+    for name in sorted(desired_pkg):
+        destination = package_mount / name
+        _replace_link(destination, source_path(items[name]))
+        next_pkg_paths.append(str(destination))
+    print(color(f"✓ packages: {len(desired_pkg)} mounted", "green"))
 
     settings = _load_json(settings_path, {})
     if not isinstance(settings, dict): raise RuntimeError(f"settings must be a JSON object: {settings_path}")
@@ -325,7 +343,6 @@ def doctor() -> int:
         packages = settings.get("packages", []) if isinstance(settings, dict) else []
         for kind, key, mount_key in (("extension", "extensions", "extension_mount"), ("package", "packages", "package_mount")):
             desired = target_names(kind, registry)
-            if desired is None: continue
             mount = Path(runtime[mount_key])
             for name in desired:
                 path = mount / name
@@ -337,9 +354,8 @@ def doctor() -> int:
                     path = str(mount / name)
                     if path not in packages: problems.append(f"settings package missing: {path}")
         desired_community = community_sources(registry)
-        if desired_community is not None:
-            for source in desired_community:
-                if source not in packages: problems.append(f"settings community package missing: {source}")
+        for source in desired_community:
+            if source not in packages: problems.append(f"settings community package missing: {source}")
         if isinstance(state, dict):
             for path in state.get("extensions", []) + state.get("packages", []):
                 if not Path(path).is_symlink(): problems.append(f"managed state points to missing/non-link: {path}")
@@ -354,16 +370,16 @@ def doctor() -> int:
 def stats() -> int:
     registry = load_registry(); items = registry["items"]
     assert isinstance(items, dict)
-    by_kind: dict[str, int] = {}; by_tier: dict[str, int] = {}; by_category: dict[str, int] = {}
+    by_kind: dict[str, int] = {}; by_category: dict[str, int] = {}
     for item in items.values():
-        for bucket, value in ((by_kind, item.get("kind")), (by_tier, item.get("tier")), (by_category, item.get("category"))):
+        for bucket, value in ((by_kind, item.get("kind")), (by_category, item.get("category"))):
             key = str(value); bucket[key] = bucket.get(key, 0) + 1
     print(color("━━━ awesome-pi ecosystem ━━━", "green"))
     community = registry["community_packages"]
     print(f"  own modules: {len(items)}")
     print(f"  community packages: {len(community)}")
     print("  kinds: " + ", ".join(f"{k}={v}" for k, v in sorted(by_kind.items())))
-    print("  tiers: " + ", ".join(f"{k}={v}" for k, v in sorted(by_tier.items())))
+    print(f"  enabled: extensions={len(target_names('extension', registry))}, packages={len(target_names('package', registry))}, community={len(community_sources(registry))}")
     print("  categories:")
     for key, value in sorted(by_category.items()): print(f"    {key}: {value}")
     return doctor()
@@ -403,21 +419,26 @@ def new_module(kind: str, category: str, name: str) -> int:
     (base / "MODULE.md").write_text(metadata, encoding="utf-8")
     if kind == "extension":
         (base / "index.ts").write_text('import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";\n\nexport default function extension(_pi: ExtensionAPI) {\n  // TODO register tools, commands, providers, or events.\n}\n', encoding="utf-8")
-        registry_line = f"  {name}: {{kind: extension, category: {category}, tier: parked, path: extensions/{category}/{name}, publish: true, entry: index.ts}}"
+        catalog_line = f"  {name}: {{kind: extension, category: {category}, path: extensions/{category}/{name}, publish: true, entry: index.ts}}"
     else:
         (base / "extensions").mkdir()
         (base / "extensions/index.ts").write_text('import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";\n\nexport default function extension(_pi: ExtensionAPI) {\n  // TODO package extension.\n}\n', encoding="utf-8")
         manifest = {"name": f"@garveyhu/pi-{name}", "version": "0.1.0", "private": True, "type": "module", "keywords": ["pi-package"], "pi": {"extensions": ["./extensions/index.ts"]}, "peerDependencies": {"@earendil-works/pi-coding-agent": "*"}}
         _atomic_json(base / "package.json", manifest)
         (base / "README.md").write_text(f"# @garveyhu/pi-{name}\n\nTODO\n", encoding="utf-8")
-        registry_line = f'  {name}: {{kind: package, category: {category}, tier: parked, path: packages/{category}/{name}, publish: true, package_name: "@garveyhu/pi-{name}"}}'
+        catalog_line = f'  {name}: {{kind: package, category: {category}, path: packages/{category}/{name}, publish: true, package_name: "@garveyhu/pi-{name}"}}'
     print(color(f"✓ scaffolded {base}", "green"))
-    print("Add to registry.yaml items:\n" + registry_line)
+    print("Add to catalog.yaml items:\n" + catalog_line)
     return 0
 
 
 def main() -> int:
     command = sys.argv[1] if len(sys.argv) > 1 else "stats"
+    if command == "init": return init_registry()
+    if not REGISTRY.is_file():
+        print(color(f"personal registry missing: {REGISTRY}", "red"))
+        print("Run: python3 scripts/pictl.py init")
+        return 2
     if command == "sync": return sync()
     if command == "doctor": return doctor()
     if command == "stats": return stats()

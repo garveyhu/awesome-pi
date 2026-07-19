@@ -22,4 +22,4 @@ Never commit the real `config.json` or credentials.
 
 ## Runtime
 
-Managed by `registry.yaml` and linked into `~/.pi/agent/extensions/anti-provider` by `pictl sync`.
+Declared in `catalog.yaml`. When selected in the user's ignored `registry.yaml`, `pictl sync` links it into `~/.pi/agent/extensions/anti-provider`.

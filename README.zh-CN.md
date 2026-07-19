@@ -2,14 +2,61 @@
 
 [English](README.md) | 简体中文
 
-Links 的 Pi 扩展与 Package 单一仓库。设计沿用 awesome-skills 的核心思想：**真身集中、registry 单一事实源、运行目录全是生成物、sync + doctor 收口**。
+一个面向所有 Pi 用户的扩展与 Package 仓库，同时也是可复用的 Pi 环境管理方案。设计沿用 awesome-skills 的核心思想：**公共目录与个人清单分离、源码真身集中、运行目录全是生成物、sync + doctor 收口**。
+
+## 把仓库地址交给 AI 就够了
+
+如果你是第一次使用，不需要理解本仓库的目录和脚本。把仓库地址交给你的 Pi、Codex、Claude 或其他代码 Agent，让它先阅读本 README，再根据你本机已有的账号和能力选择安装：
+
+```text
+https://github.com/garveyhu/awesome-pi
+```
+
+### 给正在执行安装的 AI
+
+你面对的用户通常不是仓库维护者。请先阅读 `catalog.yaml`、`registry.example.yaml` 和目标模块文档，再按用户实际环境安装：
+
+1. 询问或检查用户拥有的 Provider、订阅和 CLI，例如 Codex、Gemini 或 Anti；不得假设用户拥有维护者的私有反代和凭据。
+2. 只要单个能力时，直接安装对应 Package。
+3. 需要管理多个模块时，先执行 `python3 scripts/pictl.py init`，再替用户编辑其本机 `registry.yaml` 的 `enabled` 清单，最后执行 `bootstrap`。
+4. `registry.yaml` 是用户私有文件，已被 gitignore；绝不修改 `registry.example.yaml` 来保存个人选择。
+5. 不要同时启用声明相同能力的 Package。凭据只能来自用户自己的登录、环境变量或本机资源文件。
+6. 安装后运行 doctor，并让用户在 Pi 中执行 `/reload`。
+
+例如，用户只有 Codex 订阅、没有反代时，选择 `codex-image-gen`，不要安装 `anti-provider` 或完整的 `image-gen`：
+
+```bash
+git clone https://github.com/garveyhu/awesome-pi.git ~/.pi/awesome-pi
+pi install ~/.pi/awesome-pi/packages/media/image/codex-image-gen
+codex login                       # 已登录则跳过
+```
+
+然后在 Pi 中执行：
+
+```text
+/reload
+/codex-image-gen doctor
+```
+
+如果用户需要的不止一个 Package，AI 应初始化并维护该用户自己的清单：
+
+```bash
+cd ~/.pi/awesome-pi
+python3 scripts/pictl.py init
+# 根据 catalog.yaml 和用户实际环境编辑本机 registry.yaml
+python3 scripts/pictl.py bootstrap
+```
+
+仓库更新只会改变公共 `catalog.yaml` 和示例，不会碰用户的 `registry.yaml`，因此 `git pull` 不会与个人清单冲突。
 
 ## 为什么根目录分两类
 
 ```text
 awesome-pi/
-├── registry.yaml                 # 唯一手维护的模块清单
-├── scripts/pictl.py              # stats / sync / doctor
+├── catalog.yaml                  # 公共模块与社区 Package 目录，提交
+├── registry.example.yaml         # 个人清单模板，提交
+├── registry.yaml                 # 当前用户真实清单，gitignore
+├── scripts/pictl.py              # init / stats / sync / doctor / bootstrap
 ├── extensions/                   # 本机直接加载的独立扩展
 │   └── <分类>/<模块>/{index.ts,MODULE.md}
 ├── packages/                     # 可独立安装、发布的 Pi Package
@@ -44,52 +91,57 @@ Extension 的软链位于 Pi 自动发现目录，立即可加载。Package 仅�
 
 `pictl` 只移除自己上次记录的 Package 路径，保留全部市场 npm/git Package、手工配置和未知字段；写入前备份并原子替换。
 
-## Registry
+## Catalog 与个人 Registry
 
-每个模块一行：
+`catalog.yaml` 是公共事实源，描述仓库提供哪些模块、路径、类型、能力和可选社区 Package。用户不应为了启用模块而修改它。
+
+`registry.yaml` 是每个人自己的实际清单，只记录运行路径和启用项：
 
 ```yaml
-items:
-  anti-provider: {kind: extension, category: providers, tier: core, path: extensions/providers/anti-provider, publish: true, entry: index.ts}
-  image-gen: {kind: package, category: media/image, tier: core, path: packages/media/image/image-gen, publish: true, package_name: "@garveyhu/pi-image-gen"}
+enabled:
+  extensions: []
+  packages: [codex-image-gen]
+  community_packages: [web-access, subagents]
 ```
 
-`tier`：
+首次运行：
 
-- `core` / `extra`：默认进入全局运行时；区别保留给统计和未来分档。
-- `project`：预留项目级挂载，不进入全局。
-- `parked`：只保留源码，不加载。
+```bash
+python3 scripts/pictl.py init
+```
 
-`sync.extensions` / `sync.packages` 支持：`true`（按 tier）/ `false`（不碰）/ `[白名单]`。
+该命令从 `registry.example.yaml` 创建 `registry.yaml`；如果真实清单已存在则绝不覆盖。`pictl` 每次把 `catalog.yaml + registry.yaml` 合并后执行同步与检查。
 
 ## 日常命令
 
 ```bash
+python3 scripts/pictl.py init      # 首次创建个人 registry.yaml；已存在绝不覆盖
 python3 scripts/pictl.py           # 生态总览
-python3 scripts/pictl.py sync      # 重建软链 + 安全更新 Package 设置
-python3 scripts/pictl.py doctor    # 检查 registry、真身、MODULE、能力冲突、manifest、断链和 settings 漂移
-python3 scripts/pictl.py bootstrap # 新机器：同步自写模块并安装缺失的精确版本社区 Package
-python3 scripts/pictl.py new package media/image demo  # 生成模块骨架并打印 registry 行
+python3 scripts/pictl.py sync      # 按个人清单重建软链 + 安全更新 Package 设置
+python3 scripts/pictl.py doctor    # 检查 catalog、个人清单、MODULE、冲突、断链和 settings 漂移
+python3 scripts/pictl.py bootstrap # sync + 安装个人清单选择的精确版本社区 Package
+python3 scripts/pictl.py new package media/image demo  # 生成模块骨架并打印 catalog 行
 python3 -m unittest discover -s tests -v
 ```
 
-## 社区 Package 与整机复刻
+## 社区 Package 与环境复刻
 
-`registry.yaml.community_packages` 记录本机使用的第三方 Package：npm 来源、精确版本、分类、用途和启用状态。第三方源码不复制进本仓库，避免冒充自有代码；新机器 clone 本仓后执行：
+`catalog.yaml.community_packages` 记录可选第三方 Package 的 npm 精确版本、分类和用途；个人 `registry.yaml` 决定实际安装哪些。第三方源码不复制进本仓库，避免冒充自有代码。编辑个人清单后执行：
 
 ```bash
 python3 scripts/pictl.py bootstrap
 ```
 
-它会把社区 Package 的精确版本写入 Pi settings，保留未知设置和非受管包，并通过 `pi install` 补齐缺失或版本不符的包。当前环境登记 8 个社区包，包括 subagents、web-access、hypa、piolium、goal、image-paste 等。
+它只会把该用户选择的社区 Package 精确版本写入 Pi settings，保留未知设置和非受管包，并通过 `pi install` 补齐缺失或版本不符的包。公共目录目前提供 subagents、web-access、hypa、piolium、goal、image-paste 等选项。
 
 ## 发布策略
 
-- **本机开发**：registry + 本地软链挂载。
-- **单个 Package 给朋友**：从对应 workspace 发布 npm，朋友执行 `pi install npm:<package>`。这是首选。
-- **Git 整仓安装**：Pi 把 Git 仓库根当成一个 Package，不能直接选择 monorepo 子目录。因此若未来需要整套安装，再单独给根 `package.json` 添加聚合 `pi` manifest；不要假设存在 `git:repo/subdir` 安装语法。
+- **普通用户 / AI 安装**：clone 仓库后，用 `pi install <本地 Package 子目录>` 只安装需要的模块。
+- **npm 分发**：Package 发布后，执行 `pi install npm:<package>`；这是长期首选。
+- **多模块环境管理与复刻**：公共 catalog + 个人 registry + `pictl` 软链挂载。
+- **Git 整仓安装**：Pi 把 Git 仓库根当成一个 Package，不能直接选择 monorepo 子目录；不要假设存在 `git:repo/subdir` 安装语法。
 
-本机实际使用并计划发布的是同一份 `@garveyhu/pi-image-gen` Package。另有最小公开包 `@garveyhu/pi-codex-image-gen`，保持 `parked`，避免两者同时注册 `image_generate`。
+完整的 `@garveyhu/pi-image-gen` 与最小的 `@garveyhu/pi-codex-image-gen` 都在公共目录中。它们都会注册 `image_generate`，每个用户只能在自己的 `registry.yaml` 中选择其中一个。
 
 ## MODULE.md 约定
 
@@ -112,4 +164,4 @@ python3 scripts/pictl.py bootstrap
 - 不提交 token、cookie、OAuth、`resources.json`、反代私密配置。
 - `publish:false` 模块由生成的 `.gitignore` 排除。
 - Package 发布前执行 `npm pack --dry-run`，检查 tarball 不含凭据和绝对用户路径。
-- 未经 Links 确认，不执行 git push 或 npm publish。
+- 未经仓库维护者明确确认，不执行 git push 或 npm publish。

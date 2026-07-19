@@ -1,0 +1,23 @@
+# awesome-pi 公共模块目录。只描述仓库提供什么，不决定任何用户启用什么。
+schema_version: 1
+
+categories:
+  providers: "模型目录、鉴权与自定义 Provider"
+  integrations: "外部应用与系统集成"
+  media/image: "图片生成、编辑与终端展示"
+
+# 社区 Package 只记录可选来源与精确版本，不复制第三方源码。
+community_packages:
+  wechatbot-agent: {source: "npm:@wechatbot/pi-agent@0.1.3", category: providers, description: "微信机器人与 Anti 模型 Provider 集成"}
+  background-tasks: {source: "npm:@99percentpeople/pi-background-tasks@1.1.1", category: workflow, description: "后台有限任务管理"}
+  web-access: {source: "npm:pi-web-access@0.13.0", category: web, description: "网页搜索、抓取和 librarian"}
+  hypa: {source: "npm:@hypabolic/pi-hypa@0.1.11", category: developer, description: "压缩式文件与 shell 工具"}
+  subagents: {source: "npm:pi-subagents@0.35.1", category: agents, description: "多智能体委派与编排"}
+  piolium: {source: "npm:@vigolium/piolium@0.0.12", category: security, description: "安全审计 Agent、Skill 与工具集"}
+  goal: {source: "npm:@narumitw/pi-goal@0.20.0", category: workflow, description: "长目标持续执行与验收"}
+  image-paste: {source: "npm:pi-image-paste@1.0.0", category: media/image, description: "终端图片粘贴支持"}
+
+items:
+  anti-provider: {kind: extension, category: providers, path: extensions/providers/anti-provider, publish: true, entry: index.ts}
+  image-gen: {kind: package, category: media/image, path: packages/media/image/image-gen, publish: true, package_name: "@garveyhu/pi-image-gen"}
+  codex-image-gen: {kind: package, category: media/image, path: packages/media/image/codex-image-gen, publish: true, package_name: "@garveyhu/pi-codex-image-gen"}

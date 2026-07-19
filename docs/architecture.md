@@ -12,19 +12,19 @@ Therefore the repository uses `extensions/` and `packages/` as distinct roots. T
 ## Source and runtime graph
 
 ```text
-registry.yaml
-   ├─ extension source ──symlink──> ~/.pi/agent/extensions/<name>
-   └─ package source   ──symlink──> ~/.pi/agent/packages/<name>
-                                      └─ exact path in settings.json.packages
+catalog.yaml + ignored registry.yaml
+   ├─ selected extension source ──symlink──> ~/.pi/agent/extensions/<name>
+   └─ selected package source   ──symlink──> ~/.pi/agent/packages/<name>
+                                               └─ exact path in settings.json.packages
 ```
 
 `~/.pi/agent/state/awesome-pi-managed.json` records exact paths added by `pictl`. During sync, only those previous paths are eligible for removal. Marketplace npm/git packages and unknown settings are preserved.
 
-## Module metadata
+## Shared catalog and personal registry
 
-Operational metadata belongs in `registry.yaml`: kind, category, tier, source path, publication status, entry/package name.
+Committed operational metadata belongs in `catalog.yaml`: kind, category, source path, publication status, entry/package name, and optional exact-version community packages. User-specific runtime paths and enabled names belong in the ignored `registry.yaml`, initialized once from `registry.example.yaml`.
 
-Human and agent-facing capability metadata belongs in each module's `MODULE.md` frontmatter and body. `pictl doctor` verifies that `name`, `kind`, `category`, and `description` agree with the registry and rejects duplicate active `provides` claims.
+Human and agent-facing capability metadata belongs in each module's `MODULE.md` frontmatter and body. `pictl doctor` verifies that `name`, `kind`, `category`, and `description` agree with the catalog and rejects duplicate enabled `provides` claims.
 
 Package marketplace/install documentation belongs in `README.md` and package distribution metadata belongs in `package.json`.
 
@@ -40,17 +40,13 @@ Published code and local runtime code are identical. Configuration resolution is
 
 Only `config.example.json` is committed. The real module-local `config.json`, credentials, OAuth files, cookies, and live proxy configuration never enter git or npm tarballs.
 
-## Tiers
+## User selection and update safety
 
-- `core`, `extra`: globally active by default
-- `project`: reserved for project-local activation
-- `parked`: source only
-
-`sync.extensions` and `sync.packages` may be `true`, `false`, or a whitelist. A whitelist never activates a parked/project item; change its tier intentionally first.
+The personal registry has explicit `enabled.extensions`, `enabled.packages`, and `enabled.community_packages` lists. It is never committed, so upstream catalog and documentation updates cannot conflict with a user's choices. `pictl init` refuses to overwrite an existing personal registry.
 
 ## Community package lock
 
-Third-party packages are represented as exact-version install sources in `registry.yaml.community_packages`. They remain external code, but their installation metadata is versioned with this repository. `pictl bootstrap` reconciles settings and invokes Pi's official installer only when a package is absent or at the wrong version.
+Third-party packages are represented as optional exact-version install sources in `catalog.yaml.community_packages`. Each personal registry selects the desired names. They remain external code, but their installation metadata is versioned with this repository. `pictl bootstrap` reconciles settings and invokes Pi's official installer only when a selected package is absent or at the wrong version.
 
 This makes the environment reproducible without vendoring community source, leaking npm caches, or claiming third-party ownership.
 
