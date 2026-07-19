@@ -1,0 +1,17 @@
+{
+  "name": "awesome-pi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo and registry-driven runtime manager for Links' Pi extensions and packages.",
+  "type": "module",
+  "workspaces": [
+    "packages/*/*",
+    "packages/*/*/*"
+  ],
+  "scripts": {
+    "stats": "python3 scripts/pictl.py stats",
+    "sync": "python3 scripts/pictl.py sync",
+    "doctor": "python3 scripts/pictl.py doctor",
+    "test": "python3 -m unittest discover -s tests -v"
+  }
+}

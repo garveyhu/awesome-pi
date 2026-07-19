@@ -1,0 +1,8 @@
+{
+  "outputDir": "~/.pi/agent/images",
+  "geminiProxy": {
+    "resourceRef": "llm.antigravity2api.local"
+  },
+  "providers": {},
+  "customProviders": {}
+}

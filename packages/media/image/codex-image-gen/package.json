@@ -1,0 +1,26 @@
+{
+  "name": "@garveyhu/pi-codex-image-gen",
+  "version": "0.1.0",
+  "description": "Generate and edit images in Pi through a logged-in Codex subscription and its built-in image_gen tool.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["pi-package", "pi", "codex", "image-generation", "gpt-image-2"],
+  "files": ["extensions", "scripts", "README.md", "MODULE.md", "LICENSE"],
+  "pi": {
+    "extensions": ["./extensions/index.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {"optional": true},
+    "typebox": {"optional": true}
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/garveyhu/awesome-pi.git",
+    "directory": "packages/media/image/codex-image-gen"
+  },
+  "publishConfig": {"access": "public"}
+}

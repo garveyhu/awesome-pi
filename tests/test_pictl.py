@@ -1,0 +1,52 @@
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPEC = importlib.util.spec_from_file_location("pictl", ROOT / "scripts/pictl.py")
+pictl = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader
+SPEC.loader.exec_module(pictl)
+
+
+class RegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.registry = pictl.load_registry()
+
+    def test_registry_is_valid(self):
+        self.assertEqual([], pictl.validate_sources(self.registry))
+
+    def test_kind_roots_are_separate(self):
+        for item in self.registry["items"].values():
+            path = str(item["path"])
+            prefix = "extensions/" if item["kind"] == "extension" else "packages/"
+            self.assertTrue(path.startswith(prefix), path)
+
+    def test_parked_package_is_not_mounted(self):
+        self.assertEqual({"image-gen"}, pictl.target_names("package", self.registry))
+        self.assertEqual({"anti-provider"}, pictl.target_names("extension", self.registry))
+        self.assertNotIn("codex-image-gen", pictl.target_names("package", self.registry))
+
+    def test_community_packages_are_exact_and_reproducible(self):
+        sources = pictl.community_sources(self.registry)
+        self.assertEqual(8, len(sources))
+        for source in sources:
+            spec = pictl.npm_spec(source)
+            self.assertIsNotNone(spec)
+            self.assertTrue(spec[1], source)
+
+    def test_public_modules_are_portable(self):
+        public_paths = [pictl.source_path(item) for item in self.registry["items"].values() if item.get("publish") is True]
+        for module in public_paths:
+            if (module / "package.json").exists():
+                manifest = json.loads((module / "package.json").read_text())
+                self.assertIn("pi", manifest)
+            for path in module.rglob("*"):
+                if path.is_file() and path.suffix in {".ts", ".js", ".sh", ".md", ".json"}:
+                    text = path.read_text(errors="ignore")
+                    self.assertNotRegex(text, r"/Users/[^/\s]+", str(path))
+
+
+if __name__ == "__main__":
+    unittest.main()
