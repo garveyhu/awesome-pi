@@ -12,16 +12,25 @@ New users do not need to understand the repository layout or its management scri
 https://github.com/garveyhu/awesome-pi
 ```
 
+The canonical local path is:
+
+```text
+~/.pi/awesome-pi
+```
+
+The installing AI must clone the repository there, not under `~/Coding`, `~/Projects`, a temporary directory, or another location. If the path already exists, inspect its remote and working tree before updating it; never overwrite it blindly.
+
 ### Instructions for the installing AI
 
 The user is usually not the repository maintainer. Read `catalog.yaml`, `registry.example.yaml`, and the target module documentation before installing.
 
-1. Inspect or ask which providers, subscriptions, and CLIs the user actually has.
-2. Install the package directly when the user needs only one capability.
-3. For a managed multi-module setup, run `python3 scripts/pictl.py init`, edit the user's local `registry.yaml` enabled lists, then run `bootstrap`.
-4. `registry.yaml` is private and gitignored. Never modify `registry.example.yaml` to save a user's choices.
-5. Never enable duplicate capability providers. Use only the user's own login and credentials.
-6. Run doctor and tell the user to execute `/reload` in Pi.
+1. Ensure the repository is at the canonical `~/.pi/awesome-pi` path. Clone it there when absent; safely update it when present; never choose another directory.
+2. Inspect or ask which providers, subscriptions, and CLIs the user actually has.
+3. Install the package directly when the user needs only one capability.
+4. For a managed multi-module setup, run `python3 scripts/pictl.py init`, edit the user's local `registry.yaml` enabled lists, then run `bootstrap`.
+5. `registry.yaml` is private and gitignored. Never modify `registry.example.yaml` to save a user's choices.
+6. Never enable duplicate capability providers. Use only the user's own login and credentials.
+7. Run doctor and tell the user to execute `/reload` in Pi.
 
 For a user with a Codex subscription and no private proxy, install the Codex-only package:
 

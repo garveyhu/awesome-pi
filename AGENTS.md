@@ -14,6 +14,7 @@ Never hand-edit generated mounts under `~/.pi/agent/extensions/<managed-name>` o
 
 When helping someone other than the maintainer install from this repository:
 
+- The canonical clone location is `~/.pi/awesome-pi`. Do not clone or relocate it elsewhere; inspect an existing directory before updating it.
 - Read the root README and the selected module's `MODULE.md`/`README.md` first.
 - Inspect the user's actual providers and subscriptions; never assume access to the maintainer's Anti proxy or credentials.
 - For one capability, install only the required local package path with `pi install <path>`.

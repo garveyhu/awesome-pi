@@ -12,16 +12,25 @@
 https://github.com/garveyhu/awesome-pi
 ```
 
+本项目的固定本地位置是：
+
+```text
+~/.pi/awesome-pi
+```
+
+AI 必须把仓库 clone 到这个目录，不要放进 `~/Coding`、`~/Projects`、临时目录或其他位置。如果该目录已经存在，先检查它是否为本仓库及是否有未提交修改，再决定更新，不得直接覆盖。
+
 ### 给正在执行安装的 AI
 
 你面对的用户通常不是仓库维护者。请先阅读 `catalog.yaml`、`registry.example.yaml` 和目标模块文档，再按用户实际环境安装：
 
-1. 询问或检查用户拥有的 Provider、订阅和 CLI，例如 Codex、Gemini 或 Anti；不得假设用户拥有维护者的私有反代和凭据。
-2. 只要单个能力时，直接安装对应 Package。
-3. 需要管理多个模块时，先执行 `python3 scripts/pictl.py init`，再替用户编辑其本机 `registry.yaml` 的 `enabled` 清单，最后执行 `bootstrap`。
-4. `registry.yaml` 是用户私有文件，已被 gitignore；绝不修改 `registry.example.yaml` 来保存个人选择。
-5. 不要同时启用声明相同能力的 Package。凭据只能来自用户自己的登录、环境变量或本机资源文件。
-6. 安装后运行 doctor，并让用户在 Pi 中执行 `/reload`。
+1. 确保仓库位于固定路径 `~/.pi/awesome-pi`；不存在就 clone 到这里，已存在则安全更新，不得另选目录。
+2. 询问或检查用户拥有的 Provider、订阅和 CLI，例如 Codex、Gemini 或 Anti；不得假设用户拥有维护者的私有反代和凭据。
+3. 只要单个能力时，直接安装对应 Package。
+4. 需要管理多个模块时，先执行 `python3 scripts/pictl.py init`，再替用户编辑其本机 `registry.yaml` 的 `enabled` 清单，最后执行 `bootstrap`。
+5. `registry.yaml` 是用户私有文件，已被 gitignore；绝不修改 `registry.example.yaml` 来保存个人选择。
+6. 不要同时启用声明相同能力的 Package。凭据只能来自用户自己的登录、环境变量或本机资源文件。
+7. 安装后运行 doctor，并让用户在 Pi 中执行 `/reload`。
 
 例如，用户只有 Codex 订阅、没有反代时，选择 `codex-image-gen`，不要安装 `anti-provider` 或完整的 `image-gen`：
 
