@@ -75,7 +75,10 @@ function renderBashCommandBlock('''),
         if (lines.length <= 20) return lines;
         const hint = clampLineWidth''').replace('ctrl+shift+o for more','点击查看全部')
         else: continue
-        rules[index] = (path, after if after in installed_ui else before, updated)
+        previous = updated if updated in installed_ui else after if after in installed_ui else before
+        updated = updated.replace('toolStatusDot(ctx,theme) + CLIP_MARK + theme.fg("text",label)',
+                                  'toolStatusDot(ctx,theme) + WRAP_MARK + theme.fg("text",label)')
+        rules[index] = (path, previous, updated)
     rules += [
      (ui_path, 'const expanded = !targets.some((tool) => tool.expanded === true);',
       '''const expanded = !targets.some((tool) => tool.expanded === true);

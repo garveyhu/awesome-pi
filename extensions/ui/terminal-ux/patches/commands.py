@@ -139,14 +139,18 @@ def build(packages: Path):
         const lines = compact() ?? originalRender.call(this, width);
         if (this[TOOL_HOVER_KEY] !== true || !Array.isArray(lines)) return lines;'''),
     ]
-    rules.append((cc,
-      'function groupSentence(tools: any[], running: boolean): string {',
-      '''function groupSentence(tools: any[], running: boolean): string {
-    // Fast commands often finish between frames. Preserve the task name even then.
-    const latest = running ? tools.findLast(t => getToolStatusForGroup(t) === "pending") : tools.at(-1);
-    if (getToolName(latest) === "bash") {
-        const label = cleanIntentLabel(latest?.args?.displaySummary);
-        const suffix = tools.length > 1 ? ` · 共 ${tools.length} ${tools.every(t => getToolName(t) === "bash") ? "条命令" : "项操作"}` : "";
-        return (label || (running ? "正在执行命令" : "执行命令")) + suffix;
-    }'''))
+    # Restore the upstream English counts on settled rows, including older installs.
+    signature = 'function groupSentence(tools: any[], running: boolean): string {\n'
+    old = signature + '    // Fast commands often finish between frames.'
+    counts = '\tconst counts = new Map<string, number>();'
+    if old in source:
+        begin = source.index(old)
+        rules.append((cc, source[begin:source.index(counts, begin)] + counts, signature + counts))
+    # Pending group headers wrap; never replace the intent with a clipped count.
+    for i, (path, before, after) in enumerate(rules):
+        if 'header[1] = clampLineWidth(` ${light} ${intent}' not in after: continue
+        wrapped = after.replace('header[1] = clampLineWidth(` ${light} ${intent}${elapsed}${failed}${TRANSPARENT_RESET}`,safeWidth);',
+          '''const title = wrapTextWithAnsi(`${intent}${elapsed}${failed}${TRANSPARENT_RESET}`,Math.max(1,safeWidth-3));
+                    header.splice(1,1,...title.map((line,i)=>clampLineWidth(`${i ? "   " : ` ${light} `}${line}`,safeWidth)));''')
+        rules[i] = (path, after if after in source else before, wrapped)
     return rules
