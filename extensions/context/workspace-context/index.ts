@@ -8,7 +8,8 @@ export default function workspaceContext(pi:ExtensionAPI){
  registerWorkspaceContext(pi,()=>true);
 }
 
-export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean){
+type RulePolicy={always:string[],explicitOnly:boolean,triggers:Record<string,string[]>,beforeTool?:(name:string,input:any)=>string[]};
+export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,policy?:RulePolicy){
  if(!allow())return;
  const workspace=process.env.AWESOME_PI_WORKSPACE;
  if(!workspace || !isAbsolute(workspace) || !process.env.PI_CODING_AGENT_DIR)return;
@@ -18,9 +19,11 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean){
  let stats={trimmed:0,saved:0,chars:0,rules:[] as string[],skipped:[] as string[],hits:[] as string[]};
  let pending:ReturnType<typeof checkpoint>|undefined;
  const targets=new Set<string>();
+ const required=new Set<string>();
+ const injected=new Set<string>();
  let cachedRules:ReturnType<typeof collectRules>, cachedHits:ReturnType<typeof recall>;
  let ruleKey='', memoryKey='';
- function clearSources(){ruleKey='';memoryKey='';targets.clear();}
+ function clearSources(){ruleKey='';memoryKey='';targets.clear();required.clear();injected.clear();}
  function reset(){
   clearSources();
   stats={trimmed:0,saved:0,chars:0,rules:[],skipped:[],hits:[]};pending=undefined;targets.clear();
@@ -32,9 +35,24 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean){
  pi.on('session_start',()=>{reset();memory=true;full=false;});
  pi.on('session_tree',reset);
  pi.on('before_agent_start',clearSources);
- pi.on('tool_call',event=>{
+ pi.on('tool_call',(event,ctx)=>{
+  const needed=policy?.beforeTool?.(event.toolName,event.input)??[];
+  if(needed.length && scope(ctx).trusted){
+   const missing=needed.filter(file=>!injected.has(`.agents/rules/${file}`));
+   if(missing.length){
+    for(const file of missing)required.add(file);
+    ruleKey='';
+    return {block:true,reason:`操作尚未执行。请先核对以下规约，再按原授权范围操作：${missing.map(f=>`.agents/rules/${f}`).join('、')}。若规约未加载，请直接读取；不可用时停止。`};
+   }
+  }
   const path=event.input?.path;
-  if(typeof path==='string' && targets.size<40)targets.add(path);
+  if(typeof path==='string' && targets.size<40){
+   targets.add(path);
+   if(event.toolName==='read' && policy){
+    const file=relative(resolve(root,'.agents/rules'),resolve(ctx.cwd,path));
+    if(file.endsWith('.md') && !file.startsWith('..') && !isAbsolute(file))required.add(file);
+   }
+  }
   if(event.toolName==='edit' || event.toolName==='write'){ruleKey='';memoryKey='';}
  });
  pi.on('session_before_compact',(event,ctx)=>{
@@ -53,9 +71,10 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean){
   if(i<0)return;
   const user=event.messages[i],query=textOf(user);
   const mentioned=query.match(/[\w\u4e00-\u9fff./-]+\.[a-zA-Z0-9]{1,12}\b/g)?.slice(0,30)??[];
-  const nextKey=JSON.stringify([env.cwd,...targets,...mentioned]);
-  if(ruleKey!==nextKey){cachedRules=collectRules({...env,targets:[...targets,...mentioned]});ruleKey=nextKey;}
+  const nextKey=JSON.stringify([env.cwd,query,[...targets],mentioned,[...required]]);
+  if(ruleKey!==nextKey){cachedRules=collectRules({...env,targets:[...targets,...mentioned],query,required:[...required],policy});ruleKey=nextKey;}
   const {items,skipped}=cachedRules;
+  injected.clear();for(const item of items)injected.add(item.name);
   const recallKey=JSON.stringify([env.cwd,query.slice(0,1500)]);
   if(memory && recallKey!==memoryKey){cachedHits=recall({...env,query});memoryKey=recallKey;}
   const hits=memory?cachedHits:[];

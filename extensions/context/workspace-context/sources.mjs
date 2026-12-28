@@ -38,14 +38,18 @@ function read(base,path){
   return {real,text};
  }catch{return;}
 }
-function pathsOf(text){
+function selector(text){
  const match=/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
- if(!match)return [];
+ if(!match)return {};
  try{
-  const data=parse(match[1],{maxAliasCount:0});
-  if(!data || !Object.hasOwn(data,'paths'))return [];
-  const values=[data.paths].flat();
-  return values.length && values.every(x=>typeof x==='string' && x.length<256)?values:null;
+  const data=parse(match[1],{maxAliasCount:0})??{};
+  const out={};
+  for(const key of ['paths','triggers'])if(Object.hasOwn(data,key)){
+   const values=[data[key]].flat();
+   if(!values.length || !values.every(x=>typeof x==='string' && x.trim() && x.length<256))return null;
+   out[key]=values;
+  }
+  return out;
  }catch{return null;}
 }
 export function projectRoot(root,cwd){
@@ -56,23 +60,32 @@ export function projectRoot(root,cwd){
  if(parts[0]==='Environment' && parts[1])return join(root,...parts.slice(0,2));
  return cwd;
 }
-export function collectRules({root,cwd,agentDir,trusted,targets=[],budget=26000}){
+export function collectRules({root,cwd,agentDir,trusted,targets=[],query='',required=[],policy,budget=26000}){
+ const prompt=query.toLowerCase();
  const items=[],skipped=[],seen=new Set();
  const central=join(root,'.agents/rules');
  const project=trusted && projectRoot(root,cwd);
  const allowed=path=>inside(central,path) || path===join(root,'.agents/README.md') ||
   (project && inside(project,path) && (project!==root || /^(?:AGENTS|CLAUDE)(?:\.override)?\.md$|^\.(?:claude|pi)\/rules\//i.test(relative(root,path))));
+ const deferred=[];
  function add(path,depth=0,alreadyLoaded=false,conditional=false){
   if(depth>5 || seen.size>=64)return;
   const real=directory(path);
   if(!real || seen.has(real) || !allowed(real))return;
   const doc=read(root,real);if(!doc)return;
-  seen.add(real);
   const name=relative(root,real);
   if(conditional){
-   const patterns=pathsOf(doc.text);
-   if(!patterns || (patterns.length && !targets.some(file=>patterns.some(pattern=>minimatch(relative(root,resolve(cwd,file)),pattern,{dot:true,nonegate:true})))))return;
+   const spec=selector(doc.text);
+   if(!spec)return;
+   const local=inside(central,real) && policy;
+   const patterns=spec.paths??[];
+   const triggers=[...(spec.triggers??[]),...(local?.triggers?.[relative(central,real)]??[])];
+   if(!patterns.length && !triggers.length){
+    if(local?.explicitOnly)return;
+    if(inside(central,real)){deferred.push(real);return;}
+   }else if(!triggers.some(t=>prompt.includes(t.toLowerCase())) && !targets.some(file=>patterns.some(pattern=>minimatch(relative(root,resolve(cwd,file)),pattern,{dot:true,nonegate:true}))))return;
   }
+  seen.add(real);
   const body=doc.text.replace(/^@([^\r\n]+\.md)[ \t]*$/gmi,(line,ref)=>{
    const target=resolve(dirname(real),ref.trim());
    if(inside(root,target))add(target,depth+1);
@@ -84,8 +97,10 @@ export function collectRules({root,cwd,agentDir,trusted,targets=[],budget=26000}
  }
  const linked=directory(join(agentDir,'rules'));
  if(linked===central){
-  add(join(central,'linux-workspace.md'));add(join(root,'.agents/README.md'));add(join(central,'_index.md'));
-  for(const file of files(central,2))if(pathsOf(read(root,file)?.text??'')?.length)add(file,0,false,true);
+  for(const file of policy?.always??['linux-workspace.md','_index.md'])add(join(central,file));
+  add(join(root,'.agents/README.md'));
+  for(const file of required)add(join(central,file));
+  for(const file of files(central,2))add(file,0,false,true);
  }
  if(project){
   const dirs=[];
@@ -100,7 +115,7 @@ export function collectRules({root,cwd,agentDir,trusted,targets=[],budget=26000}
    for(const folder of ['.claude/rules','.pi/rules'])for(const file of files(join(dir,folder),2))add(file,0,false,true);
   }
  }
- if(linked===central)for(const file of files(central,2))add(file,0,false,true);
+ for(const file of deferred)add(file);
  return {items,skipped};
 }
 

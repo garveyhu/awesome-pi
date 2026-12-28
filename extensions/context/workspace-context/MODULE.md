@@ -14,7 +14,7 @@ For a multi-user host, load a host adapter instead of the default entry. Call `r
 
 Optional Markdown sources under the chosen workspace:
 
-- `.agents/rules/*.md` — global rules, or match via `paths: ["**/*.py"]` in YAML frontmatter. Standalone `@relative.md` references are followed within the allowed tree. Extra project `CLAUDE.md`, `.claude/rules` and `.pi/rules` supplement Pi's native instructions.
+- `.agents/rules/*.md` — global rules, or match via `paths: ["**/*.py"]` or `triggers: ["prepare release"]` in YAML frontmatter. Either a matching path or a case-insensitive literal phrase in the current request is sufficient. Host adapters may pass a third argument to `registerWorkspaceContext`: `always` lists required central files, `explicitOnly: true` leaves unspecified central rules on demand, `triggers` maps relative filenames to phrase lists, and `beforeTool` may name rules needed before a tool call. Missing required rules pause that call for review; no command is automatically replayed. Project instructions remain independent. Standalone `@relative.md` references are followed within the allowed tree. Extra project `CLAUDE.md`, `.claude/rules` and `.pi/rules` supplement Pi's native instructions.
 - `.agents/memory/` — existing notes, organized by topic. `.agents/journal/YYYY/MM/DD.md` — daily progress. The extension does not silently write permanent memories.
 - Project README and `docs/` — matched against the current request. Source loading is bounded and keyword based; check `/context` for skipped rules and read missing files explicitly.
 
