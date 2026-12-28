@@ -74,6 +74,8 @@ export function collectRules({root,cwd,agentDir,trusted,targets=[],query='',requ
   if(!real || seen.has(real) || !allowed(real))return;
   const doc=read(root,real);if(!doc)return;
   const name=relative(root,real);
+  // The host already carries its safety boundary and points to this navigation file.
+  if(policy?.referencesOnly && policy.covered?.includes(name))return;
   if(conditional){
    const spec=selector(doc.text);
    if(!spec)return;
@@ -86,6 +88,12 @@ export function collectRules({root,cwd,agentDir,trusted,targets=[],query='',requ
    }else if(!triggers.some(t=>prompt.includes(t.toLowerCase())) && !targets.some(file=>patterns.some(pattern=>minimatch(relative(root,resolve(cwd,file)),pattern,{dot:true,nonegate:true}))))return;
   }
   seen.add(real);
+  if(conditional && policy?.referencesOnly && inside(central,real) && !policy?.inline?.includes(relative(central,real))){
+   const hint='按需读取原文';
+   if(budget>=hint.length){items.push({name,body:hint,reference:true});budget-=hint.length;}
+   else skipped.push(name);
+   return;
+  }
   const body=doc.text.replace(/^@([^\r\n]+\.md)[ \t]*$/gmi,(line,ref)=>{
    const target=resolve(dirname(real),ref.trim());
    if(inside(root,target))add(target,depth+1);
@@ -203,14 +211,17 @@ export function discoverProject({root,cwd,trusted,query='',targets=[]}){
  }
  return {...match,refs:refs.map(p=>relative(root,p))};
 }
-export function recall({root,cwd,trusted,query,discovery=discoverProject({root,cwd,trusted,query})}){
+export function recall({root,cwd,trusted,query,automatic=false,discovery=discoverProject({root,cwd,trusted,query})}){
  if(!trusted || !inside(root,cwd))return [];
  const project=discovery?.dir??projectRoot(root,cwd);
- const terms=keywords(query.slice(0,1500)+' '+(project===root?'':basename(project)));
+ const terms=keywords(query.slice(0,1500)+(automatic || project===root?'':' '+basename(project)));
  if(!terms.length)return [];
+ const continuation=/之前|上次|最近|昨天|接着|继续|约定|回顾|上周|历史|进展|\b(?:resume|previous|yesterday|last time)\b/i.test(query);
+ if(automatic && !continuation && !/记忆|决策|习惯|偏好|踩坑|原则|\b(?:remember|decision|preference)\b/i.test(query))return [];
  const memory=join(root,'.agents/memory'), journal=join(root,'.agents/journal');
+ const journalSearch=!automatic || /上次|最近|昨天|接着|继续|上周|历史|进展|\b(?:resume|previous|yesterday|last time)\b/i.test(query);
  const candidates=[...files(memory,2).filter(p=>basename(p)!=='README.md'),
-  ...files(journal,2).filter(p=>/\/\d{4}\/\d\d\/\d\d\.md$/.test(p)).slice(0,7)];
+  ...(journalSearch?files(journal,2).filter(p=>/\/\d{4}\/\d\d\/\d\d\.md$/.test(p)).slice(0,7):[])];
  if(project!==root)candidates.push(join(project,'README.md'),join(project,'specs/README.md'),...files(join(project,'docs'),1).slice(0,12),...files(join(project,'specs/current'),0).slice(0,24));
  const hits=[];
  for(const path of candidates){
@@ -223,9 +234,15 @@ export function recall({root,cwd,trusted,query,discovery=discoverProject({root,c
    const score=terms.reduce((n,t)=>n+((t==='pi'?/\bpi\b/.test(haystack):haystack.includes(t))?Math.min(6,t.length):0),0);
    if(score>best){best=score;body=part;}
   }
-  if(best>=2)hits.push({name,body,score:best});
+  if(automatic){
+   // Only count content evidence. A directory name alone never earns an automatic hit.
+   const matches=terms.filter(t=>/^[a-z]/.test(t)?new RegExp(`\\b${t}\\b`,'i').test(body):body.includes(t));
+   const weight=matches.reduce((sum,t)=>sum+Math.min(6,t.length),0);
+   if(weight>=6 && matches.length>=2)hits.push({name,body:body.slice(0,320),score:weight});
+  }else if(best>=2)hits.push({name,body,score:best});
  }
  const ranked=hits.sort((a,b)=>b.score-a.score);
+ if(automatic)return ranked.filter(h=>h.score>=ranked[0].score*0.8).slice(0,2);
  const first=new Map();
  for(const item of ranked){
   const kind=item.name.startsWith('.agents/')?item.name.split('/')[1]:'project';

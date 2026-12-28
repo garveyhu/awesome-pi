@@ -42,9 +42,9 @@ export function checkpoint(branch){
  const files=[...new Set([...edits].filter(([id,path])=>done.has(id) && typeof path==='string' && path.length<240 && safeNote(path) && !/secret|auth\.json|\.env|credentials/i.test(path)).map(([,p])=>p))].slice(-8);
  return {files,edits:count,failures};
 }
-export function checkpointText(branch){
+export function checkpointText(branch,includeAuto=true){
  const manual=branch.findLast(e=>e.type==='custom' && e.customType===CHECKPOINT && e.data?.note)?.data.note;
- const last=branch.findLast(e=>e.type==='compaction');
+ const last=includeAuto && branch.findLast(e=>e.type==='compaction');
  const auto=last && branch.findLast(e=>e.type==='custom' && e.customType===CHECKPOINT && e.data?.compaction===last.id)?.data;
  return [manual,auto && `上次压缩前：${auto.edits} 次文件编辑，${auto.failures} 次工具报错（可能已解决）。文件：${auto.files.join(', ')||'无'}。`].filter(Boolean).join('\n');
 }

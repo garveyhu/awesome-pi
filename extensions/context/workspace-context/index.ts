@@ -8,7 +8,7 @@ export default function workspaceContext(pi:ExtensionAPI){
  registerWorkspaceContext(pi,()=>true);
 }
 
-type RulePolicy={always:string[],explicitOnly:boolean,triggers:Record<string,string[]>,beforeTool?:(name:string,input:any)=>string[]};
+type RulePolicy={always:string[],explicitOnly:boolean,triggers:Record<string,string[]>,referencesOnly?:boolean,inline?:string[],covered?:string[],selectiveRecall?:boolean,discovery?:boolean,automaticMemory?:boolean,autoCheckpoint?:boolean,beforeTool?:(name:string,input:any)=>string[]};
 export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,policy?:RulePolicy){
  if(!allow())return;
  const workspace=process.env.AWESOME_PI_WORKSPACE;
@@ -20,10 +20,10 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,polic
  let pending:ReturnType<typeof checkpoint>|undefined;
  const targets=new Set<string>();
  const required=new Set<string>();
- const injected=new Set<string>();
+ const injected=new Set<string>(),readRules=new Set<string>();
  let cachedRules:ReturnType<typeof collectRules>, cachedHits:ReturnType<typeof recall>;
  let ruleKey='', memoryKey='', projectHint='';
- function clearSources(){ruleKey='';memoryKey='';targets.clear();required.clear();injected.clear();}
+ function clearSources(){ruleKey='';memoryKey='';targets.clear();required.clear();injected.clear();readRules.clear();}
  function reset(){
   clearSources();projectHint='';
   stats={trimmed:0,saved:0,chars:0,rules:[],skipped:[],hits:[]};pending=undefined;targets.clear();
@@ -38,7 +38,7 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,polic
  pi.on('tool_call',(event,ctx)=>{
   const needed=policy?.beforeTool?.(event.toolName,event.input)??[];
   if(needed.length && scope(ctx).trusted){
-   const missing=needed.filter(file=>!injected.has(`.agents/rules/${file}`));
+   const missing=needed.filter(file=>!injected.has(`.agents/rules/${file}`) && !readRules.has(`.agents/rules/${file}`));
    if(missing.length){
     for(const file of missing)required.add(file);
     ruleKey='';
@@ -48,12 +48,18 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,polic
   const path=event.input?.path;
   if(typeof path==='string' && targets.size<40){
    targets.add(path);
-   if(event.toolName==='read' && policy){
+   if(event.toolName==='read' && policy?.beforeTool && !policy.referencesOnly){
     const file=relative(resolve(root,'.agents/rules'),resolve(ctx.cwd,path));
     if(file.endsWith('.md') && !file.startsWith('..') && !isAbsolute(file))required.add(file);
    }
   }
   if(event.toolName==='edit' || event.toolName==='write'){ruleKey='';memoryKey='';}
+ });
+ // A successful full read already supplied the rule; do not inject a duplicate.
+ pi.on('tool_result',(event,ctx)=>{
+  if(!policy?.referencesOnly || event.toolName!=='read' || event.isError || event.details?.truncation || event.input?.offset || event.input?.limit || !scope(ctx).trusted)return;
+  const path=event.input?.path;
+  if(typeof path==='string')readRules.add(relative(root,resolve(ctx.cwd,path)));
  });
  pi.on('session_before_compact',(event,ctx)=>{
   pending=scope(ctx).trusted?checkpoint(event.branchEntries):undefined;
@@ -74,16 +80,19 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,polic
   const nextKey=JSON.stringify([env.cwd,query,[...targets],mentioned,[...required]]);
   if(ruleKey!==nextKey){cachedRules=collectRules({...env,targets:[...targets,...mentioned],query,required:[...required],policy});ruleKey=nextKey;}
   const {items,skipped}=cachedRules;
-  injected.clear();for(const item of items)injected.add(item.name);
+  injected.clear();for(const item of items)if(!item.reference)injected.add(item.name);
   if(memory && memoryKey!==nextKey){
-   const discovery=discoverProject({...env,query,targets:[...targets,...mentioned]});
-   projectHint=discovery?.entry ? `项目入口（${discovery.reason}）：${discovery.entry}。处理项目前先读入口和适用的仓库指令，已加载的不重复读。${discovery.refs.length?'按需查阅：'+discovery.refs.join('、'):''}`
+   const discovery=policy?.discovery===false?null:discoverProject({...env,query,targets:[...targets,...mentioned]});
+   projectHint=discovery?.entry ? `项目入口（${discovery.reason}）：${discovery.entry}。${discovery.refs.length?'按需查阅：'+discovery.refs.join('、'):''}`
     : discovery?.options ? `可能相关的入口：${discovery.options.join('、')}。先查证，不混用项目规则。`
     : '';
-   cachedHits=recall({...env,query,discovery:discovery??null});memoryKey=nextKey;
+   cachedHits=policy?.automaticMemory===false?[]:recall({...env,query,automatic:policy?.selectiveRecall,discovery:discovery??null});memoryKey=nextKey;
   }
   const hits=memory?cachedHits:[];
-  const checkpointInfo=checkpointText(ctx.sessionManager.getBranch());
+  const branch=ctx.sessionManager.getBranch();
+  const lastCompact=branch.findLastIndex(e=>e.type==='compaction');
+  const recent=lastCompact>=0 && !branch.slice(lastCompact+1).some(e=>e.message?.role==='assistant');
+  const checkpointInfo=checkpointText(branch,policy?.autoCheckpoint!==false && (!policy?.referencesOnly || recent));
   const context=[...items.map(r=>`[规则 ${r.name}]\n${r.body}`),
    memory && projectHint,
    checkpointInfo && `[当前分支检查点，仅供参考]\n${checkpointInfo}`,
