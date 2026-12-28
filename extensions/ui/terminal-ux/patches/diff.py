@@ -45,8 +45,8 @@ function fromStructuredPatch(patch: ReturnType<typeof Diff.structuredPatch>, cha
     let removed = 0;
     for (let hi = 0; hi < patch.hunks.length; hi++) {'''),
      ('pi-claude-code-ui/extensions/index.ts',
-      'return { lines, added, removed, chars: oldContent.length + newContent.length };',
-      'return { lines, added, removed, chars }; // source size for highlighting limits'),
+      'return { lines, added, removed, chars: oldContent.length + newContent.length };\n}\n\nfunction getCachedParsedDiff(',
+      'return { lines, added, removed, chars }; // source size for highlighting limits\n}\n\nfunction getCachedParsedDiff('),
      ('pi-claude-code-ui/extensions/index.ts',
       'function renderEditPreviewBody(',
       r'''function savedEditView(ctx: any, theme: Theme, path: string, label: string, patch: string): Text | undefined {

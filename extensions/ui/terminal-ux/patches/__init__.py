@@ -3,11 +3,11 @@ import json
 from pathlib import Path
 
 from . import (agent_chat, aliases, background, code_copy, commands, diff, expansion,
-               fleet, images, intercom, interrupt, paths, restore, spinner, transcript)
+               fleet, images, intercom, interrupt, paths, restore, skill_scope, spinner, transcript)
 
 # The viewer is extended by agent_chat; intercom chains the image renderer.
 MODULES = (paths, transcript, images, background, diff, spinner, commands,
-           expansion, fleet, agent_chat, intercom, code_copy, interrupt, aliases, restore)
+           expansion, fleet, agent_chat, intercom, code_copy, interrupt, aliases, restore, skill_scope)
 RUNTIME = Path(__file__).absolute().parents[5] / 'runtime'
 
 

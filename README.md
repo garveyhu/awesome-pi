@@ -6,6 +6,8 @@ A public collection of reusable Pi extensions and packages, plus a registry-driv
 
 ## Reproduce the complete terminal profile
 
+The full profile uses Pi 1.12.0. Subagents use the parent’s selected skills without rescanning default directories. [Plugin compatibility](docs/profile.md#dependency-compatibility)
+
 Requires Node.js 22.19+ (Node 22 recommended), npm, Python 3.10+, Git and a C/C++ build toolchain. Tested on Linux. Use WSL2 on Windows. No global Pi installation or other repository is required.
 
 ```bash

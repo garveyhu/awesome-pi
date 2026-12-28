@@ -23,11 +23,11 @@ def build(packages: Path):
       'const summary = ` ${light} ${sentence}${running ? "…" : ""}${elapsed}${failed}${toolOutputDetailHint(undefined as any, this.expanded, true)}`;',
       'const summary = `   ${FG_DIM}${sentence}${running ? "…" : ""}${elapsed}${failed}${TRANSPARENT_RESET}`;'),
      ('pi-claude-code-ui/extensions/index.ts',
-      'const body = summary\n\t\t? `${label} ${WRAP_MARK}${theme.fg(summaryColor, summary)}`',
+      'const body = summary\n\t\t? `${label} ${WRAP_MARK}${theme.fg(summaryColor, cleanDisplayText(summary))}`',
       '''const body = summary && tool === "Bash"
-        ? `${label}(${WRAP_MARK}${theme.fg("text", summary)})`
+        ? `${label}(${WRAP_MARK}${theme.fg("text", cleanDisplayText(summary))})`
         : summary
-        ? `${label} ${WRAP_MARK}${theme.fg(summaryColor, summary)}`'''),
+        ? `${label} ${WRAP_MARK}${theme.fg(summaryColor, cleanDisplayText(summary))}`'''),
      ('pi-claude-code-ui/extensions/index.ts',
       'const summary = stableCallSummary(ctx, "_callSummary", () => summarizeGenericToolCall(name, args, theme, sp));',
       r'''if (name === "bg_start" || name === "bg_wait") {
@@ -52,8 +52,9 @@ def build(packages: Path):
       'const nonEmpty = collectNonEmptyLines(exit ? output.slice(0, exit.index) : output, expanded ? undefined : (keepTail ?? 0));',
       'const nonEmpty = collectNonEmptyLines(exit ? output.slice(0, exit.index) : output, expanded ? undefined : Math.max(keepTail ?? 0, bashCollapsedLimit()));'),
      ('pi-claude-code-ui/extensions/index.ts',
-      'if (mode === "summary") return makeText(ctx.lastComponent, withBranch(text, theme));',
-      r'''if (!expanded && mode === "summary") {
+      'const mode = bashOutputMode();\n\t\t\tif (mode === "summary") return makeText(ctx.lastComponent, withBranch(text, theme));',
+      r'''const mode = bashOutputMode();
+            if (!expanded && mode === "summary") {
                 const rows = nonEmpty.lines.slice(-bashCollapsedLimit()).map(line => theme.fg("toolOutput",summarizeText(stripAnsi(line).replace(/[\x00-\x1f\x7f-\x9f]/g," "), 180)));
                 if (nonEmpty.total > rows.length) rows.unshift(theme.fg("muted",`… +${lineCountLabel(nonEmpty.total - rows.length)}`));
                 if (ctx.isError || !rows.length || details?.truncation?.truncated) rows.push(text);

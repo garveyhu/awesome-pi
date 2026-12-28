@@ -6,6 +6,8 @@
 
 ## 从零复刻整套终端体验
 
+完整预设使用 Pi 1.12.0，子 Agent 复用父会话已选择的技能，不重复扫描默认目录。[插件兼容说明](docs/profile.md#dependency-compatibility)
+
 需要 Node.js 22.19+（建议 Node 22）、npm、Python 3.10+、Git 和本机 C/C++ 编译工具。已在 Linux 验证；Windows 请使用 WSL2。无需预装全局 Pi，不需要维护者的任何其他仓库。
 
 ```bash

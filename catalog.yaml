@@ -11,16 +11,16 @@ categories:
 # 社区 Package 只记录可选来源与精确版本，不复制第三方源码。
 community_packages:
   intercom: {source: "npm:pi-intercom@0.19.0", category: agents, description: "本机窗口通信"}
-  claude-subagents: {source: "npm:@tintinweb/pi-subagents@0.26.1", category: agents, description: "FleetView 子会话，与 subagents 二选一"}
-  claude-code-ui: {source: "npm:pi-claude-code-ui@1.0.114", category: ui, description: "命令分组、差异和工作指示"}
-  usage: {source: "npm:@narumitw/pi-usage@0.69.3", category: providers, description: "订阅用量与优先服务切换"}
+  claude-subagents: {source: "npm:@tintinweb/pi-subagents@0.27.0", category: agents, description: "FleetView 子会话，与 subagents 二选一"}
+  claude-code-ui: {source: "npm:pi-claude-code-ui@1.0.119", category: ui, description: "命令分组、差异和工作指示"}
+  usage: {source: "npm:@narumitw/pi-usage@0.73.0", category: providers, description: "订阅用量与优先服务切换"}
   wechatbot-agent: {source: "npm:@wechatbot/pi-agent@0.1.3", category: providers, description: "微信机器人与 Anti 模型 Provider 集成"}
   background-tasks: {source: "npm:@99percentpeople/pi-background-tasks@1.1.1", category: workflow, description: "后台有限任务管理"}
   web-access: {source: "npm:pi-web-access@0.13.0", category: web, description: "网页搜索、抓取和 librarian"}
   hypa: {source: "npm:@hypabolic/pi-hypa@0.1.11", category: developer, description: "压缩式文件与 shell 工具"}
   subagents: {source: "npm:pi-subagents@0.35.1", category: agents, description: "多智能体委派与编排"}
   piolium: {source: "npm:@vigolium/piolium@0.0.12", category: security, description: "安全审计 Agent、Skill 与工具集"}
-  goal: {source: "npm:@narumitw/pi-goal@0.20.0", category: workflow, description: "长目标持续执行与验收"}
+  goal: {source: "npm:@narumitw/pi-goal@0.59.0", category: workflow, description: "长目标持续执行与验收"}
   image-paste: {source: "npm:pi-image-paste@1.0.0", category: media/image, description: "终端图片粘贴支持"}
 
 items:

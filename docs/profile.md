@@ -17,6 +17,12 @@ The full profile is separate from `pictl`'s individual-module mode. Run `python3
 
 The installer uses `npm ci --legacy-peer-deps --ignore-scripts`, then explicitly rebuilds `node-pty`. It starts the unbundled CLI so the patched TUI is actually used. No elevated permissions, shell aliases or external accounts are installed. Local commands, third-party tools and providers still have their own permissions and data policies. Review the lockfile and patches before installing.
 
+## Dependency compatibility
+
+The tested profile pairs Pi 1.12.0 with `@tintinweb/pi-subagents` 0.27.0 and `pi-claude-code-ui` 1.0.119. The [upstream prompt fix](https://github.com/tintinweb/pi-subagents/pull/502) removes duplicate model and skill sections. A separate patch passes the parent’s selected skills to the child loader instead of rediscovering defaults. Explicit lists preload only matching visible skills; isolated and skill-disabled children receive none. New persisted children use upstream's per-parent directory layout. Existing transcripts are not rewritten.
+
+Keep the current background-task and web-access pins until their new packaged entry points, skills and storage behavior have been verified. Changes to these pins require a clean install and a test against the actual tool context, not just a command context.
+
 ## Updates
 
 ```bash

@@ -32,8 +32,8 @@ def build(packages: Path):
         const imageAnchorsNeedRedraw = screen.some((line, row) => changedRows[row] && (sharedImage(line) || sharedImage(this.previousScreen[row] ?? "")));
         this.sixelFrame = screen.some(line => line.includes("\x1bP0;0;q"));'''),
      ('@earendil-works/pi-tui/dist/tui.js',
-      'const delay = Math.max(0, TuiBase.MIN_RENDER_INTERVAL_MS - elapsed);',
-      'const delay = Math.max(0, (this.sixelFrame && !this.contentChanged ? 42 : TuiBase.MIN_RENDER_INTERVAL_MS) - elapsed);'),
+      'const delay = Math.max(0, this.getRenderInterval() - elapsed);',
+      'const delay = Math.max(0, Math.max(this.getRenderInterval(), this.sixelFrame && !this.contentChanged ? 42 : 0) - elapsed);'),
     ]
     # Native previews cache their own raster and may complete asynchronously.
     rules.append((cc,
