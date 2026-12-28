@@ -15,16 +15,33 @@ export function summarize(messages,full=false){
      m.details?.status==='failed' || m.details?.exitCode || !Array.isArray(m.content) || m.content.some(b=>b.type!=='text'))return m;
   const text=textOf(m);
   if(text.length<=12000 || /\b(?:fatal|error|failed|failure|traceback|exception|panic)\b|失败|错误|异常/i.test(text))return m;
-  const preview=`${text.slice(0,2000)}\n[… ${text.length-5000} characters omitted. Retrieve with context_output id=${m.toolCallId} offset=2000 …]\n${text.slice(-3000)}`;
+  const preview=`${text.slice(0,2000)}\n[… ${text.length-5000} characters omitted. Use context_output id=${m.toolCallId} query=<keyword> to locate a value, or offset=2000 to page …]\n${text.slice(-3000)}`;
   trimmed++;saved+=text.length-preview.length;
   return {...m,content:[{type:'text',text:preview}]};
  });
  return {messages:result,saved,trimmed};
 }
-export function outputPage(branch,id,offset=0){
+export function outputPage(branch,id,offset=0,query=''){
  const message=branch.findLast(e=>e.type==='message' && e.message.role==='toolResult' && e.message.toolCallId===id)?.message;
  if(!message || !['bash','bg_logs'].includes(message.toolName))return '当前分支找不到此命令输出';
  const text=textOf(message),end=offset+8000;
+ const key=query.trim();
+ if(key){
+  if(key.length>160)return '关键词过长，请缩短后重试';
+  // Literal matching, retaining original UTF-16 offsets even for Unicode case folds.
+  const pattern=new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+  pattern.lastIndex=offset;
+  const results=[];
+  let match;
+  while((match=pattern.exec(text))){
+   if(results.length===5){results.push(`[更多匹配：沿用 query，offset=${match.index}]`);break;}
+   const from=Math.max(0,match.index-160),to=Math.min(text.length,pattern.lastIndex+240);
+   results.push(`[匹配位置 ${match.index} · 原文 offset=${from}]\n${text.slice(from,to)}`);
+   // Skip hits already visible, but keep matches crossing the snippet boundary.
+   pattern.lastIndex=Math.max(pattern.lastIndex,to-key.length+1);
+  }
+  return results.join('\n\n') || '未找到匹配；可更换关键词或去掉 query 按 offset 分页。';
+ }
  return text.slice(offset,end)+(text.length>end?`\n[context_output id=${id} offset=${end}]`:'');
 }
 export function checkpoint(branch){

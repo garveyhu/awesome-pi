@@ -106,10 +106,10 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,polic
   }
   if(trimmed)return {messages};
  });
- pi.registerTool({name:'context_output',label:'Context output',description:'按调用 ID 读取当前分支被精简的旧命令输出；offset 为字符位置。',
-  parameters:Type.Object({id:Type.String(),offset:Type.Optional(Type.Integer({minimum:0}))}),
+ pi.registerTool({name:'context_output',label:'Context output',description:'查当前分支的旧命令输出。找特定内容优先传 query 关键词（字面匹配，忽略大小写）；不传则分页。offset 为起始字符位置。',
+  parameters:Type.Object({id:Type.String(),offset:Type.Optional(Type.Integer({minimum:0})),query:Type.Optional(Type.String({minLength:1,maxLength:160}))}),
   async execute(_id,args,_signal,_update,ctx){
-   const text=scope(ctx).trusted?outputPage(ctx.sessionManager.getBranch(),args.id,args.offset):'项目未受信任';
+   const text=scope(ctx).trusted?outputPage(ctx.sessionManager.getBranch(),args.id,args.offset,args.query):'项目未受信任';
    return {content:[{type:'text',text}],details:{}};
   }});
  pi.registerCommand('context',{description:'显示窗口与召回来源，full / auto 切换旧日志精简',handler:async(args,ctx)=>{
@@ -138,7 +138,7 @@ export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean,polic
   const q=args.trim();
   if(q==='on'||q==='off'){memory=q==='on';ctx.ui.notify(`记忆召回 ${q}`,'info');return;}
   if(!scope(ctx).trusted)return ctx.ui.notify('当前项目未信任','warning');
-  const hits=q?recall({...scope(ctx),query:q}).map(r=>`${r.name} · ${r.body.slice(0,110)}`):stats.hits;
+  const hits=q?recall({...scope(ctx),query:q}).map(r=>`${r.name} · ${r.excerpt??r.body.slice(0,110)}`):stats.hits;
   ctx.ui.notify(hits.join('\n')||'没有匹配的工作记忆','info');
  }});
  pi.registerCommand('checkpoint',{description:'查看分支检查点，或追加一条明确的交接说明',handler:async(args,ctx)=>{

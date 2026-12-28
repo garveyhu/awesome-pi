@@ -214,7 +214,7 @@ export function discoverProject({root,cwd,trusted,query='',targets=[]}){
 export function recall({root,cwd,trusted,query,automatic=false,discovery=discoverProject({root,cwd,trusted,query})}){
  if(!trusted || !inside(root,cwd))return [];
  const project=discovery?.dir??projectRoot(root,cwd);
- const terms=keywords(query.slice(0,1500)+(automatic || project===root?'':' '+basename(project)));
+ const terms=keywords(query.slice(0,1500));
  if(!terms.length)return [];
  const continuation=/之前|上次|最近|昨天|接着|继续|约定|回顾|上周|历史|进展|\b(?:resume|previous|yesterday|last time)\b/i.test(query);
  if(automatic && !continuation && !/记忆|决策|习惯|偏好|踩坑|原则|\b(?:remember|decision|preference)\b/i.test(query))return [];
@@ -224,29 +224,53 @@ export function recall({root,cwd,trusted,query,automatic=false,discovery=discove
   ...(journalSearch?files(journal,2).filter(p=>/\/\d{4}\/\d\d\/\d\d\.md$/.test(p)).slice(0,7):[])];
  if(project!==root)candidates.push(join(project,'README.md'),join(project,'specs/README.md'),...files(join(project,'docs'),1).slice(0,12),...files(join(project,'specs/current'),0).slice(0,24));
  const hits=[];
+ const weight=haystack=>terms.reduce((n,t)=>n+((t==='pi'?/\bpi\b/.test(haystack):haystack.includes(t))?Math.min(6,t.length):0),0);
+ const chars=new Set(terms.join('').match(/\p{Script=Han}/gu)??[]);
  for(const path of candidates){
   const doc=read(root,path);if(!doc || doc.real!==path)continue;
   const name=relative(root,path);
   let best=0,body='';
   for(const paragraph of doc.text.split(/\n\s*\n|\n(?=## |[-*] )/)){
-   const part=paragraph.trim().slice(0,650);if(!part || !safeNote(part))continue;
-   const haystack=part.toLowerCase();
-   const score=terms.reduce((n,t)=>n+((t==='pi'?/\bpi\b/.test(haystack):haystack.includes(t))?Math.min(6,t.length):0),0);
-   if(score>best){best=score;body=part;}
+   const text=paragraph.trim();
+   if(!text)continue;
+   // Explicit searches also examine late matches in long paragraphs. Automatic
+   // recall keeps its existing scan window and confidence threshold.
+   for(let start=0;start<text.length;start+=500){
+    const part=text.slice(start,start+650);
+    const score=weight(part.toLowerCase());
+    if(score>best && safeNote(part)){best=score;body=part;}
+    if(automatic || start+650>=text.length)break;
+   }
   }
   if(automatic){
    // Only count content evidence. A directory name alone never earns an automatic hit.
    const matches=terms.filter(t=>/^[a-z]/.test(t)?new RegExp(`\\b${t}\\b`,'i').test(body):body.includes(t));
    const weight=matches.reduce((sum,t)=>sum+Math.min(6,t.length),0);
    if(weight>=6 && matches.length>=2)hits.push({name,body:body.slice(0,320),score:weight});
-  }else if(best>=2)hits.push({name,body,score:best});
+  }else{
+   let title='',heading=-1;
+   for(const [,line] of doc.text.matchAll(/^#{1,3}[ \t]+(.+)$/gm)){
+    const relevance=weight(line.toLowerCase());
+    if(relevance>heading){title=line;heading=relevance;}
+   }
+   heading=Math.max(0,heading);
+   const filename=Math.min(3,weight(basename(name,'.md').toLowerCase()));
+   if(!body && filename && title && safeNote(title))body=title.slice(0,650);
+   if(!body)continue;
+   // A title hit is stronger than an incidental mention. Partial Chinese
+   // character overlap breaks ties only after a complete term matched.
+   const overlap=heading?[...chars].filter(ch=>title.includes(ch)).length:0;
+   const score=best+2*heading+filename+Math.min(1.5,overlap/4);
+   if(score>=2){
+    const lower=body.toLowerCase();
+    const position=terms.map(t=>lower.indexOf(t)).filter(n=>n>=0).sort((a,b)=>a-b)[0]??0;
+    const start=Math.max(0,position-40);
+    const excerpt=(start?'…':'')+body.slice(start,start+160);
+    hits.push({name,body,score,excerpt});
+   }
+  }
  }
  const ranked=hits.sort((a,b)=>b.score-a.score);
  if(automatic)return ranked.filter(h=>h.score>=ranked[0].score*0.8).slice(0,2);
- const first=new Map();
- for(const item of ranked){
-  const kind=item.name.startsWith('.agents/')?item.name.split('/')[1]:'project';
-  if(!first.has(kind))first.set(kind,item);
- }
- return [...new Set([...first.values(),...ranked])].slice(0,4);
+ return ranked.slice(0,4);
 }
