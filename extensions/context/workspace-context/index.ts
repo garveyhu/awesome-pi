@@ -5,8 +5,11 @@ import {collectRules, directory, recall, safeNote} from './sources.mjs';
 import {CHECKPOINT, checkpoint, checkpointText, outputPage, summarize, textOf} from './history.mjs';
 
 export default function workspaceContext(pi:ExtensionAPI){
- // Digital employees must not inherit the personal journal or decision history.
- if(process.env.HOMEBASE_OUTBOX)return;
+ registerWorkspaceContext(pi,()=>true);
+}
+
+export function registerWorkspaceContext(pi:ExtensionAPI,allow:()=>boolean){
+ if(!allow())return;
  const workspace=process.env.AWESOME_PI_WORKSPACE;
  if(!workspace || !isAbsolute(workspace) || !process.env.PI_CODING_AGENT_DIR)return;
  const root=directory(workspace),agentDir=directory(process.env.PI_CODING_AGENT_DIR);
@@ -24,7 +27,7 @@ export default function workspaceContext(pi:ExtensionAPI){
  }
  function scope(ctx:ExtensionContext){
   const cwd=directory(ctx.cwd),rel=relative(root,cwd);
-  return {root,cwd,agentDir,trusted:!!cwd && !rel.startsWith('..') && !isAbsolute(rel) && ctx.isProjectTrusted()};
+  return {root,cwd,agentDir,trusted:!!cwd && !rel.startsWith('..') && !isAbsolute(rel) && ctx.isProjectTrusted() && allow()};
  }
  pi.on('session_start',()=>{reset();memory=true;full=false;});
  pi.on('session_tree',reset);
@@ -39,7 +42,7 @@ export default function workspaceContext(pi:ExtensionAPI){
  });
  pi.on('session_compact_failed',()=>{pending=undefined;});
  pi.on('session_compact',event=>{
-  if(pending)pi.appendEntry(CHECKPOINT,{...pending,compaction:event.compactionEntry.id});
+  if(pending && allow())pi.appendEntry(CHECKPOINT,{...pending,compaction:event.compactionEntry.id});
   pending=undefined;
  });
  // Request-only projection. Never mutate the session log or delete system/tool patches.
@@ -76,6 +79,7 @@ export default function workspaceContext(pi:ExtensionAPI){
    return {content:[{type:'text',text}],details:{}};
   }});
  pi.registerCommand('context',{description:'显示窗口与召回来源，full / auto 切换旧日志精简',handler:async(args,ctx)=>{
+  if(!allow()){reset();return;}
   if(args.trim()==='full')full=true;
   if(args.trim()==='auto')full=false;
   const usage=ctx.getContextUsage();

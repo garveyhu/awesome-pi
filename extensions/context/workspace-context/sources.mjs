@@ -9,7 +9,7 @@ const {parse}=dependencies('yaml');
 const {minimatch}=dependencies('minimatch');
 
 const inside=(base,path)=>path===base || path.startsWith(base+sep);
-const banned=/(?:^|\/)(?:\.git|\.env[^/]*|\.ssh|\.winlink|node_modules|sessions|secrets?|credentials?|resources|auth|cache|tmp)(?:\/|\.|$)/i;
+const banned=/(?:^|\/)(?:\.(?!(?:agents|claude|pi)\/)[^/]+|node_modules|sessions|secrets?|credentials?|resources|auth|cache|tmp)(?:\/|\.|$)/i;
 const sensitive=/(?:-----BEGIN .*PRIVATE KEY|Bearer\s+\S+|(?:password|api[_-]?key|access[_-]?token|secret|密码|密钥)\s*[:=：]\s*\S+|sk-[A-Za-z0-9_-]{16,})/i;
 export function safeNote(text){return !sensitive.test(text) && !/[\x00-\x08\x0b-\x1f\x7f]/.test(text);}
 export function directory(path){try{return realpathSync(path);}catch{return '';}}

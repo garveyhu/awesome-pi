@@ -10,6 +10,8 @@ provides: command:context, command:memory, command:checkpoint, tool:context_outp
 
 Opt in with `python3 scripts/profile.py install --workspace /absolute/path/to/your/workspace`. Start the profile from that workspace. Pi must trust the project. Choose a dedicated folder, **not** a home directory. Only enable this with material you are allowed to send to the current model provider. The content filters are not a security boundary.
 
+For a multi-user host, load a host adapter instead of the default entry. Call `registerWorkspaceContext(pi, allow)` with a synchronous permission check. It must verify the intended audience and return false if authorization is missing. The default entry assumes a personal workspace; it does not identify chat participants.
+
 Optional Markdown sources under the chosen workspace:
 
 - `.agents/rules/*.md` — global rules, or match via `paths: ["**/*.py"]` in YAML frontmatter. Standalone `@relative.md` references are followed within the allowed tree. Extra project `CLAUDE.md`, `.claude/rules` and `.pi/rules` supplement Pi's native instructions.

@@ -57,7 +57,7 @@ export function cellSizeReplies() {
  };
 }
 
-// Only manage the foreground Pi pane on the workspace's private winlink server.
+// Only manage the foreground Pi pane on the explicitly configured tmux server.
 // Absolute cursor positions require a single pane and no tmux status bar.
 function acquirePane() {
  const { PI_TMUX_KIT: root, TMUX, TMUX_PANE: pane } = process.env;
@@ -109,7 +109,7 @@ export function installTmuxSixel(tui: TUI) {
  };
  terminal.write = write;
 
- // winlink refreshes the client on focus/reattach. tmux cannot restore pixels
+ // A client may refresh on focus/reattach. tmux cannot restore pixels
  // it never stored. Pi's viewport consumes focus before extension input hooks.
  const onFocus = (data: string) => {
   if (data !== '\x1b[I') return;
