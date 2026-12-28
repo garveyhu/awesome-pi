@@ -130,20 +130,88 @@ function keywords(text){
  }
  return [...keys];
 }
-export function recall({root,cwd,trusted,query}){
- if(!trusted || !inside(root,cwd))return [];
- let project=projectRoot(root,cwd);
- if(project===root && directory(join(root,'Projects'))===join(root,'Projects')){
-  const named=readdirSync(join(root,'Projects'),{withFileTypes:true}).filter(entry=>entry.isDirectory() &&
-   entry.name.length>=3 && !entry.name.startsWith('.') && query.toLowerCase().includes(entry.name.toLowerCase()));
-  if(named.length===1)project=join(root,'Projects',named[0].name);
+// Discover from existing files only. Never run Git or follow a repository pointer outside the workspace.
+function children(dir){
+ try{return readdirSync(dir,{withFileTypes:true}).filter(e=>!e.name.startsWith('.') && safeNote(e.name)).slice(0,96);}catch{return [];}
+}
+function repository(root,path){
+ for(let dir=path;inside(root,dir) && dir!==root;dir=dirname(dir)){
+  const git=join(dir,'.git');
+  if(directory(git)!==git)continue;
+  try{
+   const st=statSync(git);
+   if(st.isDirectory())return dir;
+   if(!st.isFile() || st.size>4096)return '';
+   const link=/^gitdir: (.+)$/.exec(readFileSync(git,'utf8').trim());
+   if(!link)return '';
+   const target=resolve(dir,link[1]);
+   if(!inside(root,target) || directory(target)!==target || basename(dirname(target))!=='worktrees')return '';
+   const common=dirname(dirname(target));
+   return basename(common)==='.git'?dirname(common):'';
+  }catch{return '';}
  }
+ return '';
+}
+function mentionedName(name,text){
+ if(!/^[a-z0-9\p{Script=Han}._ -]+$/iu.test(name))return false;
+ const chars=[...name.toLowerCase().replace(/[ ._-]/g,'')];
+ if(chars.length<3 && !/\p{Script=Han}/u.test(name) || chars.length<2 || chars.length>64)return false;
+ return new RegExp('(?:^|[^a-z0-9])'+chars.join('[ ._-]*')+'(?![a-z0-9])','i').test(text);
+}
+export function discoverProject({root,cwd,trusted,query='',targets=[]}){
+ const base=join(root,'Projects');
+ if(!trusted || !inside(root,cwd) || directory(base)!==base)return;
+ const text=query.slice(0,3000), repo=repository(root,cwd);
+ const paths=[cwd,...targets.slice(-8).map(t=>directory(resolve(cwd,t)))].filter(p=>p && inside(root,p));
+ const candidates=[],topics=[];
+ for(const entry of children(base)){
+  if(!entry.isDirectory())continue;
+  const dir=join(base,entry.name);
+  const file=['AGENTS.override.md','AGENTS.md','CLAUDE.md','README.md'].map(n=>join(dir,n)).find(p=>directory(p)===p);
+  if(!file)continue;
+  const doc=read(root,file);if(!doc)continue;
+  const title=/^#\s+([\p{Script=Han}]{2,12})(?=[（(\s]|$)/mu.exec(doc.text)?.[1];
+  const code=join(dir,'code'), repos=new Set();
+  if(directory(code)===code)for(const e of children(code)){
+   const path=directory(join(code,e.name));
+   if(path && inside(root,path) && path!==root && !banned.test(relative(root,path)))repos.add(path);
+  }
+  for(const [,ref] of [...doc.text.matchAll(/`([\w.-]+(?:\/[\w.-]+){1,6})`/g)].slice(0,48)){
+   const path=resolve(root,ref);
+   if(!ref.includes('..') && !banned.test(ref) && directory(path)===path && directory(join(path,'.git'))===join(path,'.git'))repos.add(path);
+  }
+  // A topic in a project introduction is a search lead, not proof of ownership.
+  const intro=doc.text.slice(0,800).split('\n## ')[0];
+  if((text.match(/[\p{Script=Han}]{3,}/gu)??[]).some(word=>{
+   for(let i=0;i+4<=word.length;i++)if(intro.includes(word.slice(i,i+4)))return true;
+   return false;
+  }))topics.push(relative(root,file));
+  const named=mentionedName(entry.name,text) || (title && mentionedName(title,text));
+  const linked=[...repos].some(p=>p===repo || paths.some(t=>inside(p,t)));
+  const repoNamed=[...repos].some(p=>mentionedName(basename(p),text));
+  const direct=paths.some(t=>inside(dir,t));
+  if(named || linked || direct || repoNamed)candidates.push({dir,entry:relative(root,file),reason:named?'项目名':direct?'项目目录':linked?'关联仓库':'仓库名',named});
+ }
+ const exact=candidates.filter(c=>c.named);
+ const choices=exact.length?exact:candidates;
+ if(!choices.length)return topics.length?{options:topics.slice(0,5)}:undefined;
+ if(choices.length>1)return {options:choices.slice(0,5).map(c=>c.entry)};
+ const match=choices[0];
+ const refs=['specs/README.md','docs/README.md'].map(n=>join(match.dir,n)).filter(p=>directory(p)===p);
+ if(repo && match.reason==='关联仓库' && repo!==root && !banned.test(relative(root,repo))){
+  const rules=join(repo,'AGENTS.md');if(directory(rules)===rules)refs.push(rules);
+ }
+ return {...match,refs:refs.map(p=>relative(root,p))};
+}
+export function recall({root,cwd,trusted,query,discovery=discoverProject({root,cwd,trusted,query})}){
+ if(!trusted || !inside(root,cwd))return [];
+ const project=discovery?.dir??projectRoot(root,cwd);
  const terms=keywords(query.slice(0,1500)+' '+(project===root?'':basename(project)));
  if(!terms.length)return [];
  const memory=join(root,'.agents/memory'), journal=join(root,'.agents/journal');
  const candidates=[...files(memory,2).filter(p=>basename(p)!=='README.md'),
   ...files(journal,2).filter(p=>/\/\d{4}\/\d\d\/\d\d\.md$/.test(p)).slice(0,7)];
- if(project!==root)candidates.push(join(project,'README.md'),...files(join(project,'docs'),1).slice(0,12),...files(join(project,'specs/current'),0).slice(0,8));
+ if(project!==root)candidates.push(join(project,'README.md'),join(project,'specs/README.md'),...files(join(project,'docs'),1).slice(0,12),...files(join(project,'specs/current'),0).slice(0,24));
  const hits=[];
  for(const path of candidates){
   const doc=read(root,path);if(!doc || doc.real!==path)continue;
