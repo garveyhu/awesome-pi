@@ -1,0 +1,49 @@
+{
+  "theme": "claude-gray",
+  "tuiMode": "fullscreen",
+  "fullscreenCopyOnSelect": false,
+  "fullscreenWheelScrollLines": 5,
+  "fullscreenScrollbar": "hidden",
+  "cacheWarming": "off",
+  "compaction": {
+    "enabled": true,
+    "modelOverrides": {
+      "openai-codex/gpt-6.3-astra": {
+        "reserveTokens": 49152,
+        "keepRecentTokens": 65536
+      }
+    }
+  },
+  "toolBackground": "transparent",
+  "groupToolCalls": true,
+  "thinkingMode": "full",
+  "hideThinkingBlock": true,
+  "terminalTheme": false,
+  "themeAdaptive": true,
+  "terminal": {
+    "showImages": false
+  },
+  "bashIntent": "model",
+  "spinnerVerbColor": "claude-orange",
+  "spinnerStatusColor": "dim",
+  "readOutputMode": "summary",
+  "searchOutputMode": "count",
+  "mcpOutputMode": "summary",
+  "bashOutputMode": "summary",
+  "previewLines": 3,
+  "bashCollapsedLines": 3,
+  "bashCommandPreviewLines": 3,
+  "liveToolPreview": false,
+  "diffCollapsedLines": 12,
+  "diffLayout": "unified",
+  "diffColors": {
+    "shikiTheme": "monokai",
+    "bgAdd": "#062406",
+    "bgDel": "#300707",
+    "bgAddHighlight": "#135b18",
+    "bgDelHighlight": "#681818",
+    "fgAdd": "#62bd63",
+    "fgDel": "#e06666",
+    "fgLnum": "#757575"
+  }
+}

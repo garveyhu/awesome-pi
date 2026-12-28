@@ -49,7 +49,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_community_packages_are_exact_and_reproducible(self):
         sources = [str(item["source"]) for item in self.registry["community_packages"].values()]
-        self.assertEqual(8, len(sources))
+        self.assertEqual(len(sources), len(set(sources)))
+        self.assertTrue({'claude-subagents','claude-code-ui','usage','intercom','background-tasks','web-access'} <= set(self.registry['community_packages']))
         for source in sources:
             spec = pictl.npm_spec(source)
             self.assertIsNotNone(spec)

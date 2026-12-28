@@ -4,6 +4,26 @@
 
 一个面向所有 Pi 用户的扩展与 Package 仓库，同时也是可复用的 Pi 环境管理方案。设计沿用 awesome-skills 的核心思想：**公共目录与个人清单分离、源码真身集中、运行目录全是生成物、sync + doctor 收口**。
 
+## 从零复刻整套终端体验
+
+需要 Node.js 22.19+（建议 Node 22）、npm、Python 3.10+、Git 和本机 C/C++ 编译工具。已在 Linux 验证；Windows 请使用 WSL2。无需预装全局 Pi，不需要维护者的任何其他仓库。
+
+```bash
+git clone https://github.com/garveyhu/awesome-pi.git ~/.pi/awesome-pi
+cd ~/.pi/awesome-pi
+python3 scripts/profile.py install
+python3 scripts/profile.py doctor
+~/.pi/awesome-pi-local/bin/pi
+```
+
+首次运行用 `/login` 登录你自己的服务。原有 `pi` 不变；这个独立入口使用自己的配置和会话。若要启用 Context Engine，可在安装命令后加 `--workspace "$HOME/my-workspace"`，替换成**已存在、可信且允许发给模型**的工作目录。以后从该目录启动。不会复制任何人的记忆、账号、模型权限或私有工具。
+
+- [终端预设](extensions/ui/terminal-ux/MODULE.md)：灰色主题、输入建议、双行底栏、命令折叠、彩色 Diff、悬浮复制、Ctrl+C 撤回、后台任务与多 Agent、本机窗口通信。
+- [上下文引擎](extensions/context/workspace-context/MODULE.md)：规则引用、条件匹配、记忆检索、检查点、历史日志精简。默认不读取工作区笔记。
+- [安装细节与升级](docs/profile.md)：`git pull --ff-only` 后重跑安装器，验证通过才切换。退出后重新启动，不要只用 `/reload`。
+
+下面的 `pictl.py` 适用于选择单个插件或管理原有 Pi，**不是完整复刻的必经步骤**。
+
 ## 把仓库地址交给 AI 就够了
 
 如果你是第一次使用，不需要理解本仓库的目录和脚本。把仓库地址交给你的 Pi、Codex、Claude 或其他代码 Agent，让它先阅读本 README，再根据你本机已有的账号和能力选择安装：

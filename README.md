@@ -4,6 +4,26 @@ English | [简体中文](README.zh-CN.md)
 
 A public collection of reusable Pi extensions and packages, plus a registry-driven pattern for managing a reproducible Pi environment. It separates the shared module catalog from each user's private selection, keeps source trees centralized, and verifies generated runtime mounts through `sync` + `doctor`.
 
+## Reproduce the complete terminal profile
+
+Requires Node.js 22.19+ (Node 22 recommended), npm, Python 3.10+, Git and a C/C++ build toolchain. Tested on Linux. Use WSL2 on Windows. No global Pi installation or other repository is required.
+
+```bash
+git clone https://github.com/garveyhu/awesome-pi.git ~/.pi/awesome-pi
+cd ~/.pi/awesome-pi
+python3 scripts/profile.py install
+python3 scripts/profile.py doctor
+~/.pi/awesome-pi-local/bin/pi
+```
+
+Use `/login` with your own provider. Your existing `pi` command, settings and sessions are not replaced. To opt into local context, add `--workspace "$HOME/my-workspace"` to the install command, using a dedicated existing directory you trust and are allowed to send to the model. Launch from inside it.
+
+- [Terminal UX](extensions/ui/terminal-ux/MODULE.md): gray theme, inline suggestions, status lines, collapsible commands, diffs, hover copy, Ctrl+C recall, background tasks, agents and local intercom.
+- [Workspace Context](extensions/context/workspace-context/MODULE.md): rules, Markdown recall, checkpoints and recoverable log previews. Workspace recall is off until configured.
+- [Install and update details](docs/profile.md): pull with `git pull --ff-only`, then rerun the installer and restart Pi.
+
+The `pictl.py` instructions below are for individual modules and existing Pi installations. They are not required for the isolated profile.
+
 ## Give the repository URL to your AI
 
 New users do not need to understand the repository layout or its management scripts. Give this URL to Pi, Codex, Claude, or another coding agent and ask it to read this README and install only what fits the local environment:

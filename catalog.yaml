@@ -5,9 +5,15 @@ categories:
   providers: "模型目录、鉴权与自定义 Provider"
   integrations: "外部应用与系统集成"
   media/image: "图片生成、编辑与终端展示"
+  ui: "终端交互与渲染"
+  context: "项目规则、检查点与记忆检索"
 
 # 社区 Package 只记录可选来源与精确版本，不复制第三方源码。
 community_packages:
+  intercom: {source: "npm:pi-intercom@0.19.0", category: agents, description: "本机窗口通信"}
+  claude-subagents: {source: "npm:@tintinweb/pi-subagents@0.26.1", category: agents, description: "FleetView 子会话，与 subagents 二选一"}
+  claude-code-ui: {source: "npm:pi-claude-code-ui@1.0.114", category: ui, description: "命令分组、差异和工作指示"}
+  usage: {source: "npm:@narumitw/pi-usage@0.69.3", category: providers, description: "订阅用量与优先服务切换"}
   wechatbot-agent: {source: "npm:@wechatbot/pi-agent@0.1.3", category: providers, description: "微信机器人与 Anti 模型 Provider 集成"}
   background-tasks: {source: "npm:@99percentpeople/pi-background-tasks@1.1.1", category: workflow, description: "后台有限任务管理"}
   web-access: {source: "npm:pi-web-access@0.13.0", category: web, description: "网页搜索、抓取和 librarian"}
@@ -18,6 +24,8 @@ community_packages:
   image-paste: {source: "npm:pi-image-paste@1.0.0", category: media/image, description: "终端图片粘贴支持"}
 
 items:
+  terminal-ux: {kind: extension, category: ui, path: extensions/ui/terminal-ux, publish: true, entry: index.ts}
+  workspace-context: {kind: extension, category: context, path: extensions/context/workspace-context, publish: true, entry: index.ts}
   anti-provider: {kind: extension, category: providers, path: extensions/providers/anti-provider, publish: true, entry: index.ts}
   image-gen: {kind: package, category: media/image, path: packages/media/image/image-gen, publish: true, package_name: "@garveyhu/pi-image-gen"}
   codex-image-gen: {kind: package, category: media/image, path: packages/media/image/codex-image-gen, publish: true, package_name: "@garveyhu/pi-codex-image-gen"}

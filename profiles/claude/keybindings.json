@@ -1,0 +1,13 @@
+{
+  "$schema": "https://pi.dev/schemas/keybindings.schema.json",
+  "tui.editor.undo": ["ctrl+-", "alt+z", "ctrl+z"],
+  "tui.input.newLine": ["shift+enter", "alt+enter", "ctrl+j"],
+  "tui.input.submit": ["enter", "ctrl+enter"],
+  "tui.input.copy": [],
+  "app.interrupt": ["escape", "ctrl+c"],
+  "app.clear": [],
+  "app.message.copy": ["ctrl+x", "alt+c"],
+  "app.message.followUp": ["ctrl+q"],
+  "app.suspend": [],
+  "app.clipboard.pasteImage": ["ctrl+v", "alt+v"]
+}
