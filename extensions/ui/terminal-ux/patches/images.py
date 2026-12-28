@@ -4,7 +4,13 @@ from pathlib import Path
 
 
 def build(packages: Path):
-    rules = []
+    # Only the visible transcript: preserve the original prompt and coordinate hints for the model.
+    rules = [('@earendil-works/pi-coding-agent/dist/modes/interactive/interactive-mode.js',
+              'const textContent = this.getUserMessageText(message);',
+              r'''const rawUserText = this.getUserMessageText(message);
+                const textContent = Array.isArray(message.content) && message.content.some(b => b.type === "image")
+                    ? rawUserText.replace(/\n(?:\n\[Image: original \d+x\d+, displayed at \d+x\d+\. Multiply coordinates by \d+\.\d{2} to map to original image\.\])+$/, "")
+                    : rawUserText;''')]
     cc = 'pi-claude-code-ui/extensions/index.ts'
     rules += [
      # Pi 1.5.2 has no SIXEL image-line recognition. Row-sized SIXEL previews need
