@@ -139,4 +139,14 @@ def build(packages: Path):
         const lines = compact() ?? originalRender.call(this, width);
         if (this[TOOL_HOVER_KEY] !== true || !Array.isArray(lines)) return lines;'''),
     ]
+    rules.append((cc,
+      'function groupSentence(tools: any[], running: boolean): string {',
+      '''function groupSentence(tools: any[], running: boolean): string {
+    // Fast commands often finish between frames. Preserve the task name even then.
+    const latest = running ? tools.findLast(t => getToolStatusForGroup(t) === "pending") : tools.at(-1);
+    if (getToolName(latest) === "bash") {
+        const label = cleanIntentLabel(latest?.args?.displaySummary);
+        const suffix = tools.length > 1 ? ` · 共 ${tools.length} ${tools.every(t => getToolName(t) === "bash") ? "条命令" : "项操作"}` : "";
+        return (label || (running ? "正在执行命令" : "执行命令")) + suffix;
+    }'''))
     return rules
