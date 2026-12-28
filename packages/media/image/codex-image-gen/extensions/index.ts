@@ -22,6 +22,11 @@ function resultText(images: Array<{ path: string }>): string {
 }
 
 export default function codexImageGen(pi: ExtensionAPI) {
+  return registerCodexImageGen(pi, SCRIPT);
+}
+
+/** The host selects its runner at registration, never from model input. */
+export function registerCodexImageGen(pi: ExtensionAPI, script: string) {
   pi.registerCommand("codex-image-gen", {
     description: "Codex image generation: /codex-image-gen doctor",
     handler: async (args, ctx) => {
@@ -35,8 +40,8 @@ export default function codexImageGen(pi: ExtensionAPI) {
       ctx.ui.notify([
         `Codex auth: ${auth ? "ready" : "MISSING — run codex login"}`,
         `Runner: ${runner}`,
-        `Script: ${existsSync(SCRIPT) ? "ready" : "MISSING"}`,
-      ].join("\n"), auth && runner !== "missing" && existsSync(SCRIPT) ? "info" : "warning");
+        `Script: ${existsSync(script) ? "ready" : "MISSING"}`,
+      ].join("\n"), auth && runner !== "missing" && existsSync(script) ? "info" : "warning");
     },
   });
 
@@ -72,7 +77,7 @@ export default function codexImageGen(pi: ExtensionAPI) {
       for (let index = 0; index < count; index++) {
         const suffix = count > 1 ? `-${index + 1}` : "";
         const path = resolve(outputDir, `${base}${suffix}.png`);
-        const args = [SCRIPT, "--prompt", params.prompt, "--out", path, "--dir", ctx.cwd];
+        const args = [script, "--prompt", params.prompt, "--out", path, "--dir", ctx.cwd];
         if (params.size) args.push("--size", params.size);
         for (const ref of params.image ?? []) args.push("--ref", ref);
         const execution = await pi.exec("bash", args, { signal, timeout: 900_000 });

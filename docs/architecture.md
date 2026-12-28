@@ -28,6 +28,10 @@ Human and agent-facing capability metadata belongs in each module's `MODULE.md` 
 
 Package marketplace/install documentation belongs in `README.md` and package distribution metadata belongs in `package.json`.
 
+## Optional workstation overlays
+
+For a private workstation, keep this checkout intact (for example, as a pinned Git submodule). Link `scripts/pictl.py` into the overlay's own `scripts/` directory and link only the chosen module directories at the same relative paths. Mark those entries `upstream: true` in the overlay catalog. Run the CLI through the overlay path. It reads the overlay's catalog and registry; external module paths are accepted only when they resolve to the exact counterpart inside the CLI source checkout. Arbitrary external paths and `..` are not accepted. Keep host-specific configuration, tests and dependencies outside the public checkout. A standalone installation needs no overlay.
+
 ## Configuration boundary
 
 Published code and local runtime code are identical. Configuration resolution is:

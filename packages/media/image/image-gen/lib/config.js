@@ -21,13 +21,13 @@ function merge(a, b) {
 }
 
 /** Load Pi settings plus machine-local config kept outside the publishable repository. */
-export function loadImageGenSettings(cwd, includeProject = true) {
-  const globalPath = join(homedir(), '.pi', 'agent', 'settings.json');
+export function loadImageGenSettings(cwd, includeProject = true, configPath = MODULE_CONFIG_PATH) {
+  const globalPath = join(process.env.PI_CODING_AGENT_DIR || process.env.PI_AGENT_HOME || join(homedir(), '.pi', 'agent'), 'settings.json');
   const agentPath = process.env.PI_AGENT_HOME ? join(process.env.PI_AGENT_HOME, 'settings.json') : undefined;
   const projectPath = resolve(cwd, '.pi', 'settings.json');
   let settings = readJson(globalPath)?.[SETTINGS_KEY] ?? {};
   if (agentPath && agentPath !== globalPath) settings = merge(settings, readJson(agentPath)?.[SETTINGS_KEY] ?? {});
-  settings = merge(settings, readJson(MODULE_CONFIG_PATH));
+  settings = merge(settings, readJson(configPath));
   if (includeProject) settings = merge(settings, readJson(projectPath)?.[SETTINGS_KEY] ?? {});
   return settings;
 }

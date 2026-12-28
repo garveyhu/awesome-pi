@@ -23,6 +23,15 @@ export function codexUsage(status?: string) {
 }
 
 export default function terminalUX(pi: ExtensionAPI) {
+ pi.registerCommand('rename', {
+  description:'Rename this session (alias for /name)',
+  handler:async (args,ctx)=>{
+   const title=args.trim();
+   if(!title){ctx.ui.notify(pi.getSessionName() || 'Usage: /rename <title>', 'info');return;}
+   pi.setSessionName(title);
+   ctx.ui.notify(`Session name set: ${pi.getSessionName()}`, 'info');
+  },
+ });
  const setKeyboardTerminal=registerKeycheck(pi);
  registerClaudeEditor(pi);
  const index = new PreviewIndex();
@@ -40,7 +49,7 @@ export default function terminalUX(pi: ExtensionAPI) {
  };
  const requestedImageBackend = (() => {
   let selected = process.env.PI_TERMINAL_IMAGE_BACKEND;
-  if (!selected) { try { selected=JSON.parse(readFileSync(new URL('./config.json',import.meta.url),'utf8')).imageBackend; } catch {} }
+  if (!selected) { try { selected=JSON.parse(readFileSync(process.env.PI_TERMINAL_CONFIG || new URL('./config.json',import.meta.url),'utf8')).imageBackend; } catch {} }
   return selected === 'sixel' ? 'sixel' : 'characters';
  })();
  // An old running Pi keeps its pre-patch TUI modules across /reload. Never send

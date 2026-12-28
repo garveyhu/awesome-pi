@@ -1,7 +1,12 @@
 import {readFileSync, realpathSync, readdirSync, statSync} from 'node:fs';
 import {basename, dirname, join, relative, resolve, sep} from 'node:path';
-import {parse} from 'yaml';
-import {minimatch} from 'minimatch';
+import {createRequire} from 'node:module';
+
+// A linked checkout may live outside the host's node_modules search path.
+const dependencies=createRequire(process.env.PI_CODING_AGENT_DIR
+ ? resolve(process.env.PI_CODING_AGENT_DIR,'npm','package.json') : import.meta.url);
+const {parse}=dependencies('yaml');
+const {minimatch}=dependencies('minimatch');
 
 const inside=(base,path)=>path===base || path.startsWith(base+sep);
 const banned=/(?:^|\/)(?:\.git|\.env[^/]*|\.ssh|\.winlink|node_modules|sessions|secrets?|credentials?|resources|auth|cache|tmp)(?:\/|\.|$)/i;

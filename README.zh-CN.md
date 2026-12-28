@@ -18,7 +18,7 @@ python3 scripts/profile.py doctor
 
 首次运行用 `/login` 登录你自己的服务。原有 `pi` 不变；这个独立入口使用自己的配置和会话。若要启用 Context Engine，可在安装命令后加 `--workspace "$HOME/my-workspace"`，替换成**已存在、可信且允许发给模型**的工作目录。以后从该目录启动。不会复制任何人的记忆、账号、模型权限或私有工具。
 
-- [终端预设](extensions/ui/terminal-ux/MODULE.md)：灰色主题、输入建议、双行底栏、命令折叠、彩色 Diff、悬浮复制、Ctrl+C 撤回、后台任务与多 Agent、本机窗口通信。
+- [终端预设](extensions/ui/terminal-ux/MODULE.md)：灰色主题、输入建议、双行底栏、命令折叠、彩色 Diff、悬浮复制、Ctrl+C 撤回、后台任务与多 Agent、本机窗口通信。`/rename 新标题` 等同 `/name`，`/status` 打开 `/usage` 用量菜单，`/clear` 等同 `/new`，不删除历史。
 - [上下文引擎](extensions/context/workspace-context/MODULE.md)：规则引用、条件匹配、记忆检索、检查点、历史日志精简。默认不读取工作区笔记。
 - [安装细节与升级](docs/profile.md)：`git pull --ff-only` 后重跑安装器，验证通过才切换。退出后重新启动，不要只用 `/reload`。
 

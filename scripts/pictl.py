@@ -22,7 +22,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+# A workstation can link this CLI and an explicit subset of the same checkout's
+# modules into an overlay. Its registry, catalog and state stay in that overlay.
+ROOT = Path(__file__).absolute().parent.parent
+SOURCE_ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "catalog.yaml"
 REGISTRY = ROOT / "registry.yaml"
 REGISTRY_EXAMPLE = ROOT / "registry.example.yaml"
@@ -106,10 +109,15 @@ def init_registry() -> int:
 
 
 def source_path(item: dict[str, object]) -> Path:
-    path = (ROOT / str(item.get("path", ""))).resolve()
-    if ROOT.resolve() not in path.parents:
-        raise ValueError(f"path escapes repository: {item.get('path')}")
-    return path
+    relative = Path(str(item.get('path', '')))
+    if relative.is_absolute() or '..' in relative.parts or not relative.parts:
+        raise ValueError(f'unsafe module path: {relative}')
+    path = (ROOT / relative).resolve()
+    if ROOT.resolve() in path.parents:
+        return path
+    if item.get('upstream') is True and path == SOURCE_ROOT / relative:
+        return path
+    raise ValueError(f'path escapes repository: {relative}')
 
 
 def module_metadata(path: Path) -> dict[str, str]:

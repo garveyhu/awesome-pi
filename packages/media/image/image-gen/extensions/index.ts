@@ -172,10 +172,20 @@ async function hydrateProviderAuth(ctx: any, settings: Settings): Promise<Settin
 }
 
 export default function imageGen(pi: ExtensionAPI) {
+  return registerImageGen(pi, { resourceByRef, script: CODEX_SCRIPT });
+}
+
+/** Fixed at registration by the host, never supplied by tool arguments. */
+export function registerImageGen(pi: ExtensionAPI, host: {
+  resourceByRef: (ref: unknown) => Promise<any>;
+  configPath?: string;
+  script: string;
+}) {
+  const settingsFor = (ctx: any) => loadImageGenSettings(ctx.cwd, ctx.isProjectTrusted(), host.configPath) as Settings;
   let diskSettings: Settings = {};
 
   pi.on("session_start", (_event, ctx) => {
-    diskSettings = loadImageGenSettings(ctx.cwd, ctx.isProjectTrusted()) as Settings;
+    diskSettings = settingsFor(ctx);
   });
 
   pi.registerCommand("image-gen", {
@@ -183,7 +193,7 @@ export default function imageGen(pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       const input = (args ?? "").trim();
       if (input === "reload") {
-        diskSettings = loadImageGenSettings(ctx.cwd, ctx.isProjectTrusted()) as Settings;
+        diskSettings = settingsFor(ctx);
         ctx.ui.notify("Image settings reloaded.", "info");
         return;
       }
@@ -219,7 +229,7 @@ export default function imageGen(pi: ExtensionAPI) {
 
   async function generateWithGeminiProxy(params: any, ctx: any, signal?: AbortSignal) {
     const configured = diskSettings.geminiProxy ?? {};
-    const resource = await resourceByRef(configured.resourceRef);
+    const resource = await host.resourceByRef(configured.resourceRef);
     const antiModel = ctx.modelRegistry.find("anti", "gemini-3.1-flash-image");
     const apiKey = process.env.GEMINI_PROXY_API_KEY || configValue(configured.apiKey) || resource.api_key || resource.apiKey || await ctx.modelRegistry.getApiKeyForProvider("anti");
     const rawBase = process.env.GEMINI_PROXY_BASE_URL || configValue(configured.baseUrl) || resource.base_url || resource.baseUrl || antiModel?.baseUrl;
@@ -286,7 +296,7 @@ export default function imageGen(pi: ExtensionAPI) {
   }
 
   async function generateWithCodexCli(params: any, ctx: any, signal?: AbortSignal) {
-    const script = CODEX_SCRIPT;
+    const script = host.script;
     const configuredOutputDir = params.outputDir ?? diskSettings.outputDir;
     const outputDir = outputPath(ctx.cwd, configuredOutputDir);
     const count = params.n ?? 1;

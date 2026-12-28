@@ -100,6 +100,7 @@ function toModel(id: string): ProviderModelConfig {
 
 async function discoverModels(
   config: AntiConfig,
+  accept: (id: string) => boolean,
   signal?: AbortSignal,
 ): Promise<ProviderModelConfig[]> {
   const response = await fetch(`${config.baseUrl}/v1/models`, {
@@ -116,7 +117,8 @@ async function discoverModels(
     ...new Set(
       (payload.data ?? [])
         .map((model) => model.id)
-        .filter((id): id is string => typeof id === "string" && id.length > 0),
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+        .filter(accept),
     ),
   ].sort();
 
@@ -128,11 +130,15 @@ async function discoverModels(
 }
 
 export default async function antiProvider(pi: ExtensionAPI) {
-  const config = await readAntiConfig();
+  return registerAntiProvider(pi, await readAntiConfig());
+}
+
+/** A managed host may supply its own private configuration and model policy. */
+export async function registerAntiProvider(pi: ExtensionAPI, config: AntiConfig, accept = (_id: string) => true) {
   let models: ProviderModelConfig[];
 
   try {
-    models = await discoverModels(config);
+    models = await discoverModels(config, accept);
   } catch (error) {
     console.warn(
       `[anti-provider] ${error instanceof Error ? error.message : String(error)}; using fallback model`,
@@ -146,6 +152,6 @@ export default async function antiProvider(pi: ExtensionAPI) {
     api: "anthropic-messages",
     apiKey: config.apiKey,
     models,
-    refreshModels: ({ signal }) => discoverModels(config, signal),
+    refreshModels: ({ signal }) => discoverModels(config, accept, signal),
   });
 }

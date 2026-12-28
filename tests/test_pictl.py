@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import unittest
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,6 +16,26 @@ if not pictl.REGISTRY.is_file():
 class RegistryTests(unittest.TestCase):
     def setUp(self):
         self.registry = pictl.load_registry()
+
+    def test_overlay_allows_only_the_declared_module_from_the_cli_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            overlay = Path(tmp)
+            relative = 'extensions/ui/terminal-ux'
+            link = overlay/relative
+            link.parent.mkdir(parents=True)
+            link.symlink_to(ROOT/relative)
+            original = pictl.ROOT
+            self.addCleanup(setattr, pictl, 'ROOT', original)
+            pictl.ROOT = overlay
+            self.assertEqual(pictl.source_path({'path':relative,'upstream':True}), ROOT/relative)
+            with self.assertRaises(ValueError):
+                pictl.source_path({'path':relative})
+            link.unlink()
+            link.symlink_to(ROOT/'extensions/context/workspace-context')
+            with self.assertRaises(ValueError):
+                pictl.source_path({'path':relative,'upstream':True})
+            with self.assertRaises(ValueError):
+                pictl.source_path({'path':'../outside','upstream':True})
 
     def test_registry_is_valid(self):
         self.assertEqual([], pictl.validate_sources(self.registry))

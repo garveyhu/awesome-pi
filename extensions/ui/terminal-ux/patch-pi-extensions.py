@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Apply local Pi adaptations, or check the installed files without writing."""
 import argparse
+from pathlib import Path
 import sys
 
+# Preserve the invoking profile's location even if terminal-ux is a directory link.
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 sys.dont_write_bytecode = True
 from patches import RUNTIME, plan
 

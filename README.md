@@ -18,7 +18,7 @@ python3 scripts/profile.py doctor
 
 Use `/login` with your own provider. Your existing `pi` command, settings and sessions are not replaced. To opt into local context, add `--workspace "$HOME/my-workspace"` to the install command, using a dedicated existing directory you trust and are allowed to send to the model. Launch from inside it.
 
-- [Terminal UX](extensions/ui/terminal-ux/MODULE.md): gray theme, inline suggestions, status lines, collapsible commands, diffs, hover copy, Ctrl+C recall, background tasks, agents and local intercom.
+- [Terminal UX](extensions/ui/terminal-ux/MODULE.md): gray theme, inline suggestions, status lines, collapsible commands, diffs, hover copy, Ctrl+C recall, background tasks, agents and local intercom. Use `/rename My session` (`/name`), `/status` (`/usage`) and `/clear` (`/new`, not delete).
 - [Workspace Context](extensions/context/workspace-context/MODULE.md): rules, Markdown recall, checkpoints and recoverable log previews. Workspace recall is off until configured.
 - [Install and update details](docs/profile.md): pull with `git pull --ff-only`, then rerun the installer and restart Pi.
 
