@@ -57,4 +57,46 @@ function completionLabel(pi: ExtensionAPI, duration: number): string {
       'const message = `${STATUS_DIM}✻ Turn took ${formatDuration(elapsed)}${RESET}`;',
       'const message = `${CLAUDE_ORANGE}${currentVerb}…${RESET}${STATUS_DIM} (${formatDuration(elapsed)})${RESET}`;'),
     ]
+    ui = 'pi-claude-code-ui/extensions/index.ts'
+    installed = (packages / ui).read_text()
+    # Upgrade both the pristine package and existing installations. A child
+    # session can clear the shared live spinner clock while the parent runs.
+    for i, (path, before, after) in enumerate(rules):
+        if 'function completionLabel(' not in after:
+            continue
+        updated = after.replace('duration: number): string {', 'duration: number, finished = Date.now(), replay = false): string {').replace(
+            'const verb = verbs[Math.floor(Math.random()*verbs.length)];', 'const verb = "Worked";').replace(
+            '    const verbs = ["Crunched", "Crafted", "Baked", "Sautéed", "Cooked", "Brewed", "Simmered", "Worked"];\n', '').replace(
+            'new Date().toTimeString().slice(0,5);', '''new Date(finished).toTimeString().slice(0,5);
+    if (replay) return `✻ Worked for ${formatWorkedDuration(duration)} · done ${time}`;''')
+        rules[i] = (path, after if after in installed else before, updated)
+    rules += [
+      (ui, 'function registerThinkingLabels(pi: ExtensionAPI): void {', '''function registerThinkingLabels(pi: ExtensionAPI): void {
+    // Derive wall time from this branch only. Tool calls, notifications,
+    // compaction and retries never become a new user request.
+    function branchClock(ctx: any, replay: boolean): number | undefined {
+        let start: number | undefined;
+        for (const entry of ctx.sessionManager.getBranch()) {
+            const m = entry.message;
+            if (!m) continue;
+            const stamp = Date.parse(entry.timestamp);
+            if (m.role === "user" && Number.isFinite(stamp)) start ??= stamp;
+            if (m.role !== "assistant") continue;
+            if (m.stopReason === "aborted") { start = undefined; continue; }
+            if (m.stopReason !== "stop") continue;
+            if (replay && start !== undefined && stamp >= start && !workedDurationByMessage.has(m)) {
+                const duration = stamp - start;
+                workedDurationByMessage.set(m, {duration, completion: completionLabel(pi,duration,stamp,true)});
+            }
+            start = undefined;
+        }
+        return start;
+    }
+    pi.on("session_start", async (_event, ctx) => { if (ctx.hasUI) branchClock(ctx,true); });
+    pi.on("session_tree", async (_event, ctx) => { if (ctx.hasUI) branchClock(ctx,true); });'''),
+      (ui, 'if (started !== undefined && isFinalAssistantMessage) {\n\t\t\t\tconst durationMs = Date.now() - started;\n\t\t\t\tconst sessionTotalMs', '''const requestStart = isFinalAssistantMessage ? branchClock(ctx,false) ?? started : undefined;
+            if (requestStart !== undefined) {
+                const durationMs = Math.max(0,Date.now() - requestStart);
+                const sessionTotalMs'''),
+    ]
     return rules

@@ -154,4 +154,32 @@ def build(packages: Path):
           '''const title = wrapTextWithAnsi(`${intent}${elapsed}${failed}${TRANSPARENT_RESET}`,Math.max(1,safeWidth-3));
                     header.splice(1,1,...title.map((line,i)=>clampLineWidth(`${i ? "   " : ` ${light} `}${line}`,safeWidth)));''')
         rules[i] = (path, after if after in source else before, wrapped)
+    # Skill reads have their own status row, including on transcript rebuild.
+    for i, (path, before, after) in enumerate(rules):
+        if 'getToolName(value)!=="bg_logs"' in after:
+            updated = after.replace('getToolName(value)!=="bg_logs"', 'getToolName(value)!=="bg_logs" && !isSkillRead(value)')
+        elif 'const compact = () =>' in after:
+            updated = after.replace('if (!result || this.isPartial', 'if (!result || isSkillRead(this) || this.isPartial')
+        else:
+            continue
+        rules[i] = (path, after if after in source else before, updated)
+    rules += [
+     (cc, 'function isGroupableTool(value: unknown):', '''function isSkillRead(tool: any): boolean {
+    return getToolName(tool) === "read" && basename(String(tool.args?.path ?? "")) === "SKILL.md";
+}
+function isGroupableTool(value: unknown):'''),
+     (cc, r'''const line =
+					theme.fg("customMessageLabel", `\x1b[1m[skill]\x1b[22m `) +
+					theme.fg("customMessageText", skillName);
+				return makeText(ctx.lastComponent, `${toolStatusDot(ctx, theme)}${line}${liveLineCountTrailing(ctx, theme)}`);''',
+      '''const line = theme.fg("toolTitle", theme.bold("Skill")) + theme.fg("text", `(${cleanDisplayText(skillName)})`);
+                return makeText(ctx.lastComponent, `${toolStatusDot(ctx, theme)}${line}`);'''),
+     (cc, 'const mode = readOutputMode();\n\t\t\tif (mode === "hidden"', '''const mode = readOutputMode();
+            if (!ctx.isError && basename(String(ctx.args?.path ?? "")) === "SKILL.md" && !expanded &&
+                result.content.some((b:any)=>b.type === "text" && b.text.trim())) {
+                const partial = (ctx.args?.offset ?? 1) > 1 || ctx.args?.limit != null || result.details?.truncation?.truncated;
+                return makeText(ctx.lastComponent, withBranch(theme.fg("muted", partial ? "Read skill excerpt" : "Loaded skill"), theme));
+            }
+            if (mode === "hidden"'''),
+    ]
     return rules
