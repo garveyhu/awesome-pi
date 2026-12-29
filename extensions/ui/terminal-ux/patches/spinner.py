@@ -69,7 +69,16 @@ function completionLabel(pi: ExtensionAPI, duration: number): string {
             '    const verbs = ["Crunched", "Crafted", "Baked", "Sautéed", "Cooked", "Brewed", "Simmered", "Worked"];\n', '').replace(
             'new Date().toTimeString().slice(0,5);', '''new Date(finished).toTimeString().slice(0,5);
     if (replay) return `✻ Worked for ${formatWorkedDuration(duration)} · done ${time}`;''')
-        rules[i] = (path, after if after in installed else before, updated)
+        # A message's own timestamp survives replay; the entry's timestamp
+        # records completion and must not be used as the live verb seed.
+        dynamic = updated.replace('replay = false', 'replay = false, seed = finished').replace(
+            'const verb = "Worked";', '''const verbs = ["Crunched", "Crafted", "Baked", "Sautéed", "Cooked", "Brewed", "Simmered", "Worked"];
+    const verb = verbs[Math.abs(Math.trunc(seed)) % verbs.length];''').replace('✻ Worked for', '✻ ${verb} for')
+        rules[i] = (path, updated if updated in installed else after if after in installed else before, dynamic)
+    for i, (path, before, after) in enumerate(rules):
+        if 'completion: completionLabel(pi,durationMs)' in after:
+            rules[i] = (path, after if after in installed else before, after.replace(
+                'completionLabel(pi,durationMs)', 'completionLabel(pi,durationMs,Date.now(),false,message.timestamp)'))
     rules += [
       (ui, 'function registerThinkingLabels(pi: ExtensionAPI): void {', '''function registerThinkingLabels(pi: ExtensionAPI): void {
     // Derive wall time from this branch only. Tool calls, notifications,
@@ -99,4 +108,7 @@ function completionLabel(pi: ExtensionAPI, duration: number): string {
                 const durationMs = Math.max(0,Date.now() - requestStart);
                 const sessionTotalMs'''),
     ]
+    path, before, after = rules[-2]
+    rules[-2] = (path, after if after in installed else before, after.replace(
+        'completionLabel(pi,duration,stamp,true)', 'completionLabel(pi,duration,stamp,true,m.timestamp)'))
     return rules
